@@ -15,6 +15,12 @@ pipeline {
         skipDefaultCheckout()
     }
 
+    triggers {
+        // Vérifie le dépôt GitHub toutes les 2 minutes environ et lance le pipeline s'il y a un nouveau commit.
+        // Marche même quand Jenkins tourne en local et que GitHub ne peut pas le joindre par webhook.
+        pollSCM('H/2 * * * *')
+    }
+
     tools {
         maven 'maven'
     }
@@ -22,7 +28,10 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                checkout scm
+                script {
+                    def scmVars = checkout scm
+                    echo "Commit testé : ${scmVars.GIT_COMMIT} (branche ${scmVars.GIT_BRANCH})"
+                }
             }
         }
 

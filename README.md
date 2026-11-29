@@ -79,7 +79,8 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
 
 ```text
 smartcampus/
-├── docker-compose.yml          # Définition du conteneur PostgreSQL 17
+├── Dockerfile                  # Image de l'application (build Maven + JRE 21)
+├── docker-compose.yml          # PostgreSQL 17 + application
 ├── Jenkinsfile                 # Pipeline CI/CD (Checkout, Build, Test, Archive)
 ├── pom.xml                     # Dépendances Maven (Spring Boot, JPA, Postgres)
 ├── README.md                   # Documentation du projet
@@ -127,13 +128,77 @@ Les paramètres de l'application sont centralisés dans `src/main/resources/appl
 | **Serveur Spring Boot** | `http://localhost` | **`8081`** | `8081` | — |
 | **PostgreSQL** | `localhost` | **`5433`** | `5432` | Base: `smartcampus`<br>User: `smartcampus`<br>Pass: `smartcampus_dev` |
 
-### Compte de démonstration pré-configuré :
-Au premier démarrage avec la base de données, un utilisateur de test est automatiquement créé si absent :
-- **E-mail** : `etudiant@smartcampus.ma` (configurable via `SC_DEMO_EMAIL`)
-- **Mot de passe** : `Campus2026!` (configurable via `SC_DEMO_PASSWORD`)
-- **Rôle** : `STUDENT`
+### Données de démonstration
+Au premier démarrage sur une base vide (`smartcampus.demo-data=true`, désactivable avec `SC_DEMO_DATA=false`), l'application crée :
+les 4 départements et les 16 salles de la conception, l'emploi du temps de 9 groupes sur 10 semaines (6 semaines passées, 4 à venir),
+des événements, quelques demandes en attente, et une réservation qui commence 35 minutes après le démarrage (son rappel part environ 5 minutes après).
 
-> **Attention :** Ce compte est réservé aux tests en environnement local. Il ne doit pas être utilisé en production.
+Tous les comptes ont le mot de passe `Campus2026!` (configurable via `SC_DEMO_PASSWORD`) :
+
+| Rôle | E-mail | Remarque |
+| :--- | :--- | :--- |
+| Administrateur | `admin@smartcampus.ma` | Valide les demandes, tableau de bord |
+| Professeur | `prof.bennani@smartcampus.ma` | Aussi : `prof.idrissi`, `prof.amrani`, `prof.alaoui`, `prof.berrada`, `prof.sebti`, `prof.ouazzani`, `prof.elmansouri` |
+| Étudiant | `etudiant@smartcampus.ma` | Groupe INFO-2 (e-mail configurable via `SC_DEMO_EMAIL`) |
+| Étudiant | `etudiant2@smartcampus.ma`, `etudiant3@…`, `etudiant4@…` | Groupes INFO-2, RESEAUX-1, ELEC-1 |
+
+> **Attention :** ces comptes sont réservés à la démonstration. En production : `SC_DEMO_DATA=false`.
+
+### Lancer sans Docker (base H2 en mémoire)
+```bash
+mvn clean package
+java -jar target/smartcampus-1.0.jar --spring.profiles.active=h2
+```
+Puis ouvrir `http://localhost:8081`. Les données sont recréées à chaque démarrage.
+
+---
+
+## 🖥️ Interface web
+
+Pages servies par Spring Boot (`src/main/resources/static`, HTML/CSS/JS sans étape de build) :
+
+| Page | Rôles | Contenu |
+| :--- | :--- | :--- |
+| `index.html` | tous | Connexion |
+| `salles.html` | tous | Salles libres sur un créneau, réservation (professeur), demande (étudiant), « me prévenir si elle se libère » |
+| `reservations.html` | étudiant, professeur | Réservations à venir et passées, annulation, changement de salle, alertes |
+| `emploi-du-temps.html` | tous | Semaine en grille ; étudiant = cours de son groupe ; prochain cours |
+| `admin.html` | administrateur | Demandes à valider/refuser, toutes les réservations, salles et départements, comptes |
+| `tableau-de-bord.html` | administrateur | Indicateurs d'occupation, carte de chaleur, export CSV |
+
+La cloche de l'en-tête affiche les notifications et les reçoit en temps réel (WebSocket STOMP sur `/ws`, jeton envoyé à la connexion, file privée `/user/queue/notifications`).
+
+## 📡 API ajoutée (SC-20)
+
+Toutes ces routes exigent `Authorization: Bearer <jeton>`. L'utilisateur est toujours lu depuis le jeton. Erreurs : `{"error": "message en français"}`.
+
+| Méthode | Route | Rôle | Description |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/me` | tous | Identité, rôle et groupe de l'utilisateur connecté |
+| GET | `/api/salles?debut=&fin=&type=&departementId=&capaciteMin=` | tous | Salles filtrées ; `disponible` si un créneau est donné |
+| GET | `/api/salles/{id}/occupation?jour=` | tous | Créneaux réservés d'une salle sur un jour |
+| POST / PUT | `/api/salles`, `/api/salles/{id}` | admin | Créer / modifier une salle (RG10 : un amphi n'a pas de département) |
+| GET / POST / PUT | `/api/departements`, `/api/departements/{id}` | admin pour écrire | Départements |
+| POST | `/api/reservations` | étudiant, professeur | Étudiant : EVENEMENT, EN_ATTENTE. Professeur : COURS (avec groupe) ou EVENEMENT, CONFIRMEE |
+| GET | `/api/reservations/mes` | tous | Mes réservations |
+| GET | `/api/reservations/en-attente` | admin | Demandes à traiter |
+| GET | `/api/reservations?du=&au=&statut=` | admin | Toutes les réservations d'une période |
+| POST | `/api/reservations/{id}/validation` | admin | Valide (revérifie que la salle est libre) |
+| POST | `/api/reservations/{id}/refus` | admin | Refuse, `{"raison": "..."}` obligatoire |
+| POST | `/api/reservations/{id}/annulation` | demandeur ou admin | Annule ; raison obligatoire pour l'admin |
+| POST | `/api/reservations/{id}/changement-salle` | demandeur ou admin | `{"salleId": n}` vers une salle libre |
+| GET | `/api/emploi-du-temps?semaine=AAAA-MM-JJ` | tous | Créneaux de la semaine |
+| GET | `/api/emploi-du-temps/prochain-cours` | étudiant, professeur | Cours en cours ou prochain cours (utile au chatbot, CB-01) |
+| POST / GET / DELETE | `/api/salles/{id}/alertes`, `/api/alertes/mes`, `/api/alertes/{id}` | étudiant, professeur | Alertes « salle libérée » |
+| GET / POST | `/api/notifications/me`, `/api/notifications/{id}/lu`, `/api/notifications/me/tout-lu` | tous | Notifications de l'utilisateur |
+| GET | `/api/dashboard?du=&au=&departementId=&type=` , `/api/dashboard/export.csv` | admin | Indicateurs d'occupation, export CSV |
+| GET / POST / PATCH | `/api/utilisateurs`, `/api/utilisateurs/{id}/actif` | admin | Comptes : liste, création, activation |
+
+Règles de gestion appliquées côté serveur : RG2 à RG10 de `conception/README.md`. Deux réservations simultanées sur la même salle
+sont sérialisées par un verrou sur la ligne de la salle (`SELECT ... FOR UPDATE`), donc il ne peut pas y avoir de double réservation.
+
+Notifications produites : confirmation, refus (avec raison), annulation (au demandeur et aux étudiants du groupe pour un cours),
+changement de salle, rappel 30 min avant (`smartcampus.reminder.minutes-before`), salle libérée, nouvelle demande (aux administrateurs).
 
 ---
 
@@ -147,12 +212,21 @@ Assurez-vous d'avoir installé sur votre machine :
 
 ---
 
-### 2. Démarrage de la Base de Données (Docker Compose)
+### 2. Démarrage avec Docker Compose
 
-Lancez l'instance PostgreSQL à la racine du projet :
+**Tout lancer (PostgreSQL + application)** à la racine du projet :
 
 ```bash
-docker compose up -d
+docker compose up -d --build
+```
+
+Puis ouvrir `http://localhost:8081`. L'image de l'application est construite par le `Dockerfile` (Maven puis JRE 21, utilisateur non root,
+fuseau `Africa/Casablanca`, sonde de santé sur `/api/health`). Les données restent dans le volume `postgres_data` entre deux démarrages.
+
+**Seulement la base**, pour lancer l'application depuis l'IDE ou Maven (étape 3) :
+
+```bash
+docker compose up -d postgres
 ```
 
 #### Commandes Docker utiles :
@@ -160,8 +234,9 @@ docker compose up -d
 # Vérifier l'état et la santé du conteneur
 docker compose ps
 
-# Consulter les logs PostgreSQL en continu
+# Consulter les logs en continu
 docker compose logs -f postgres
+docker compose logs -f app
 
 # Se connecter directement à la base via psql dans le conteneur
 docker exec -it smartcampus-db psql -U smartcampus -d smartcampus
@@ -172,6 +247,7 @@ docker compose down
 # ATTENTION : supprime également le volume PostgreSQL et toutes les données persistées.
 # À utiliser uniquement pour une réinitialisation complète.
 docker compose down -v
+```
 
 ---
 
