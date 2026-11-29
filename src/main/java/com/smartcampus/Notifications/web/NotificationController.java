@@ -31,4 +31,13 @@ public class NotificationController {
                 n.getCreatedAt(), n.getSentAt()
         );
     }
+    @GetMapping("/test-send/{userId}")
+public void testSend(@PathVariable Long userId) {
+    notificationService.createAndSend(
+        userId, 
+        null, 
+        com.smartcampus.notification.domain.NotificationType.CONFIRMATION_RESERVATION, 
+        "Ceci est un test de notification en temps réel !"
+    );
+}
 }

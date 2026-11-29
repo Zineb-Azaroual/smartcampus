@@ -39,11 +39,8 @@ public class NotificationServiceImpl implements NotificationService {
         n = repository.save(n);
 
         try {
-            messagingTemplate.convertAndSendToUser(
-                    String.valueOf(userId),
-                    "/queue/notifications",
-                    n
-            );
+            
+            messagingTemplate.convertAndSend("/topic/notifications", n);
             n.setStatus(NotificationStatus.SENT);
             n.setSentAt(LocalDateTime.now());
             log.info("Notification envoyée à user {} : {}", userId, message);
