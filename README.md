@@ -296,4 +296,3 @@ Le projet dispose d'un pipeline d'intégration continue automatisé via **Jenkin
 Projet développé dans le cadre des travaux pratiques d'ingénierie logicielle et DevOps :
 - **Établissement** : École Nationale des Sciences Appliquées de Khouribga (ENSA Khouribga)
 - **Université** : Université Sultan Moulay Slimane
-- **Dépôt GitHub** : [Zineb-Azaroual/smartcampus](https://github.com/Zineb-Azaroual/smartcampus)
