@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salles · SmartCampus</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main>
+  <div class="page-head">
+    <div>
+      <h1 id="titre">Réserver une salle</h1>
+      <p class="muted" id="sous-titre">Choisissez un créneau pour voir les salles libres.</p>
+    </div>
+  </div>
+
+  <form class="card filters" id="filtres" novalidate>
+    <div class="field">
+      <label for="jour">Jour</label>
+      <input id="jour" type="date" required>
+    </div>
+    <div class="field">
+      <label for="de">De</label>
+      <input id="de" type="time" step="900" required>
+    </div>
+    <div class="field">
+      <label for="a">À</label>
+      <input id="a" type="time" step="900" required>
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type">
+        <option value="">Tous</option>
+        <option value="SALLE_COURS">Salle de cours</option>
+        <option value="SALLE_INFO">Salle informatique</option>
+        <option value="AMPHI">Amphi</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="departement">Département</label>
+      <select id="departement"><option value="">Tous</option></select>
+    </div>
+    <div class="field">
+      <label for="capacite">Places min.</label>
+      <input id="capacite" type="number" min="1" inputmode="numeric" size="6">
+    </div>
+    <button class="btn btn-primary" type="submit">Voir les salles</button>
+  </form>
+
+  <section class="section">
+    <div class="row">
+      <h2 id="resume">Salles</h2>
+      <span class="spacer"></span>
+      <label class="small muted"><input type="checkbox" id="libres-seules"> Libres seulement</label>
+    </div>
+    <div class="card" id="resultats"></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script src="js/app.js"></script>
+<script src="js/salles.js"></script>
+</body>
+</html>

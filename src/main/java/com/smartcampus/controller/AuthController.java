@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
-import java.util.Optional;
+import com.smartcampus.auth.CurrentUser;
 
 @RestController
 @RequestMapping("/api")
@@ -47,26 +47,10 @@ public class AuthController {
                 java.util.Map.of("error", result.message())
         );
     }
+    /** Le jeton est vérifié par AuthInterceptor ; sans jeton valide la réponse est 401. */
     @GetMapping("/me")
-    public ResponseEntity<?> me(
-            @RequestHeader(value = "Authorization", required = false) String authorization) {
-
-        String token = null;
-
-        if (authorization != null && authorization.startsWith("Bearer ")) {
-            token = authorization.substring("Bearer ".length()).trim();
-        }
-
-        Optional<String> user = loginService.currentUser(token);
-
-        if (user.isPresent()) {
-            return ResponseEntity.ok(
-                    Map.of("email", user.get())
-            );
-        }
-        return ResponseEntity.status(401).body(
-                Map.of("error", "Non authentifié.")
-        );
+    public CurrentUser me(CurrentUser user) {
+        return user;
     }
     @PostMapping("/logout")
     public ResponseEntity<?> logout(

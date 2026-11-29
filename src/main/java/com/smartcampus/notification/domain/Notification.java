@@ -26,12 +26,18 @@ public class Notification {
     private LocalDateTime createdAt;
     private LocalDateTime sentAt;
 
+    /** NT-06 : lue par l'utilisateur. */
+    @Column(nullable = false)
+    private boolean lu;
+
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
         if (this.status == null) this.status = NotificationStatus.PENDING;
     }
 
+    public boolean isLu() { return lu; }
+    public void setLu(boolean lu) { this.lu = lu; }
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getUserId() { return userId; }
