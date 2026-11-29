@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Notification SmartCampus</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+</head>
+<body>
+    <h1>Test des notifications en temps réel</h1>
+    <div id="status" style="color: red; font-weight: bold;">Déconnecté</div>
+    <ul id="notifications"></ul>
+
+    <script>
+        const client = new StompJs.Client({
+            webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+            onConnect: () => {
+                document.getElementById('status').innerText = "Connecté !";
+                document.getElementById('status').style.color = "green";
+                
+                // On s'abonne au canal de l'utilisateur
+                client.subscribe('/topic/notifications', (message)  => {
+                    const notif = JSON.parse(message.body);
+                    
+                    // Afficher une alerte
+                    alert("Nouvelle notification : " + notif.message);
+                    
+                    // Ajouter à la liste
+                    const li = document.createElement('li');
+                    li.innerText = notif.message;
+                    document.getElementById('notifications').appendChild(li);
+                });
+            }
+        });
+        client.activate();
+    </script>
+</body>
+</html>
