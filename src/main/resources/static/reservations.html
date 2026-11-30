@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes réservations · SmartCampus</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Mes réservations</h1>
+      <p class="muted">Vos réservations et demandes. Vous pouvez annuler ou changer de salle tant qu'elles ne sont pas terminées.</p>
+    </div>
+    <a class="btn btn-primary" href="salles.html">Nouvelle réservation</a>
+  </div>
+
+  <section class="section">
+    <h2>À venir</h2>
+    <div class="card" id="a-venir"></div>
+  </section>
+
+  <section class="section">
+    <h2>Alertes de disponibilité</h2>
+    <div class="card" id="alertes"></div>
+  </section>
+
+  <section class="section">
+    <h2>Historique</h2>
+    <div class="card" id="historique"></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script src="js/app.js"></script>
+<script src="js/reservations.js"></script>
+</body>
+</html>

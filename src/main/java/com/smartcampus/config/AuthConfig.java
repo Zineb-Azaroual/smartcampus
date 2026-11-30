@@ -1,20 +1,21 @@
-
 package com.smartcampus.config;
 
-import com.smartcampus.auth.InMemoryUserRepository;
 import com.smartcampus.auth.LoginService;
 import com.smartcampus.auth.PasswordHasher;
 import com.smartcampus.auth.UserRepository;
+import com.smartcampus.persistence.JpaUserRepositoryAdapter;
+import com.smartcampus.persistence.SpringDataUserRepository;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.CommandLineRunner;
 
 @Configuration
 public class AuthConfig {
 
     @Bean
-    public UserRepository userRepository() {
-        return new InMemoryUserRepository();
+    public UserRepository userRepository(
+            SpringDataUserRepository repository) {
+        return new JpaUserRepositoryAdapter(repository);
     }
 
     @Bean
@@ -28,12 +29,7 @@ public class AuthConfig {
             PasswordHasher passwordHasher) {
         return new LoginService(userRepository, passwordHasher);
     }
-    @Bean
-    public CommandLineRunner initDemoUser(LoginService loginService) {
-        return args -> loginService.register(
-                System.getenv().getOrDefault("SC_DEMO_EMAIL", "etudiant@smartcampus.ma"),
-                System.getenv().getOrDefault("SC_DEMO_PASSWORD", "Campus2026!"),
-                "STUDENT"
-        );
-    }
+
+    // Le compte de démonstration (SC_DEMO_EMAIL / SC_DEMO_PASSWORD) est maintenant créé
+    // par com.smartcampus.demo.DemoDataLoader, avec les autres comptes et les salles.
 }

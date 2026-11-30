@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · SmartCampus</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-brand">
+      <h1>SmartCampus</h1>
+      <p>Réservation des salles de l'ENSA Khouribga</p>
+    </div>
+    <div class="card card-pad">
+      <form id="login" novalidate>
+        <h2>Connexion</h2>
+        <div id="message" class="alert hidden" role="alert"></div>
+        <div class="field">
+          <label for="email">E-mail institutionnel</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="password">Mot de passe</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary" type="submit" id="submit">Se connecter</button>
+        <p class="muted small">Après trois essais incorrects, le compte est bloqué 15 minutes.</p>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="js/app.js"></script>
+<script src="js/login.js"></script>
+    <!-- Conteneur pour les notifications (en haut à droite) -->
+    <div id="notification-container" style="position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px;"></div>
+
+    <!-- Bibliothèques pour le WebSocket -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+
+    <!-- Script de connexion et d'affichage -->
+    <script>
+        const stompClient = new StompJs.Client({
+            webSocketFactory: () => new SockJS('http://localhost:8081/ws'), // Port 8081
+            onConnect: () => {
+                console.log("Connecté au WebSocket de SmartCampus");
+                
+                // On s'abonne au canal public pour tester
+                stompClient.subscribe('/topic/notifications', (message) => {
+                    const notif = JSON.parse(message.body);
+                    
+                    // Créer une petite boîte d'alerte visuelle
+                    const toast = document.createElement('div');
+                    toast.style.backgroundColor = '#4CAF50';
+                    toast.style.color = 'white';
+                    toast.style.padding = '15px 20px';
+                    toast.style.borderRadius = '8px';
+                    toast.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+                    toast.style.fontFamily = 'Arial, sans-serif';
+                    toast.style.fontWeight = 'bold';
+                    toast.innerText = notif.message;
+                    
+                    document.getElementById('notification-container').appendChild(toast);
+                    
+                    // Faire disparaître l'alerte après 5 secondes
+                    setTimeout(() => { toast.remove(); }, 5000);
+                });
+            }
+        });
+        stompClient.activate();
+    </script>
+</body>
+</html>
