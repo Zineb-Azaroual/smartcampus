@@ -2,3 +2,12 @@ target/
 *.class
 .idea/
 .vscode/
+
+**/.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
