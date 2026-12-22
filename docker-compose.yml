@@ -1,0 +1,15 @@
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: smartcampus:latest
+    restart: unless-stopped
+
+    environment:
+      TZ: Africa/Casablanca
+
+    ports:
+      - "8081:8081"
