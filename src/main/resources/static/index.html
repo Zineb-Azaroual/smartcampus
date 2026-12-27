@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · SmartCampus</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="login-bar">SmartCampus <span>ENSA Khouribga</span></div>
+  <main class="login-main">
+    <h1>Connexion</h1>
+    <p class="muted">Réservation des salles et emploi du temps.</p>
+    <form id="login" novalidate>
+      <div id="message" class="alert hidden" role="alert"></div>
+      <div class="field">
+        <label for="email">E-mail institutionnel</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary" type="submit" id="submit">Se connecter</button>
+      <p class="muted small">Après trois essais incorrects, le compte est bloqué 15 minutes. Compte oublié ou bloqué : adressez-vous au secrétariat.</p>
+    </form>
+  </main>
+</div>
+<script src="js/app.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emploi du temps · SmartCampus</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Emploi du temps</h1>
+      <p class="muted" id="perimetre"></p>
+    </div>
+    <div class="week-head">
+      <button class="btn" type="button" id="prec" aria-label="Semaine précédente">← Précédente</button>
+      <button class="btn" type="button" id="auj">Cette semaine</button>
+      <button class="btn" type="button" id="suiv" aria-label="Semaine suivante">Suivante →</button>
+    </div>
+  </div>
+  <div id="prochain"></div>
+  <div class="card">
+    <h2 id="semaine-titre" class="card-pad"></h2>
+    <div class="week-scroll" id="grille"></div>
+  </div>
+  <div class="legend">
+    <span><i class="legend-cours"></i>Cours</span>
+    <span><i class="legend-evt"></i>Événement</span>
+    <span><i class="legend-attente"></i>Demande en attente</span>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script src="js/app.js"></script>
+<script src="js/emploi-du-temps.js"></script>
+</body>
+</html>
