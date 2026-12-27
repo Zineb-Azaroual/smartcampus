@@ -227,7 +227,7 @@ const SC = (() => {
     cloche.innerHTML = ICON_BELL; // icône statique, aucune donnée
     const badge = el('span', { class: 'badge-count hidden', 'aria-hidden': 'true' });
     cloche.append(badge);
-    const nom = [user.prenom, user.nom].filter(Boolean).join(' ') || user.email;
+    const nom = user.role === 'ADMIN' ? '' : ([user.prenom, user.nom].filter(Boolean).join(' ') || user.email);
     const header = el('header', { class: 'topbar' },
       el('div', { class: 'topbar-inner' },
         el('a', { class: 'brand', href: user.role === 'ADMIN' ? 'admin.html' : 'salles.html' }, 'SmartCampus ', el('span', {}, 'ENSA Khouribga')),
