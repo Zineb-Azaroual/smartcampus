@@ -22,6 +22,16 @@ services:
       timeout: 5s
       retries: 5
 
+  # Boîte de test : reçoit tous les e-mails de l'application, rien ne sort du PC
+  # Lire les messages : http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: smartcampus-mail
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
   # Application Spring Boot (image construite depuis le Dockerfile)
   app:
     build: .
@@ -39,6 +49,15 @@ services:
       SC_DB_PASSWORD: smartcampus_dev
       SC_ADMIN_EMAIL: ${SC_ADMIN_EMAIL:-admin@smartcampus.ma}
       SC_ADMIN_PASSWORD: ${SC_ADMIN_PASSWORD:-}
+      # E-mails : Mailpit par défaut, ou un vrai SMTP via le fichier .env (voir README)
+      SC_SMTP_HOST: ${SC_SMTP_HOST:-mailpit}
+      SC_SMTP_PORT: ${SC_SMTP_PORT:-1025}
+      SC_SMTP_USER: ${SC_SMTP_USER:-}
+      SC_SMTP_PASSWORD: ${SC_SMTP_PASSWORD:-}
+      SC_SMTP_AUTH: ${SC_SMTP_AUTH:-false}
+      SC_SMTP_TLS: ${SC_SMTP_TLS:-false}
+      SC_MAIL_FROM: ${SC_MAIL_FROM:-SmartCampus <no-reply@smartcampus.ma>}
+      SC_BASE_URL: ${SC_BASE_URL:-http://localhost:8081}
 
     ports:
       - "8081:8081"

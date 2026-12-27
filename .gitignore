@@ -25,3 +25,6 @@ tfplan*
 *.tfvars.json
 crash.log
 
+
+### Secrets locaux (mot de passe SMTP...) ###
+.env

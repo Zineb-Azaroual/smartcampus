@@ -195,6 +195,7 @@ const SC = (() => {
 
   const ICON_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
   const ICON_BRAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>';
+  const ICON_KEY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
   const ICON_LOGOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
 
   /** Crée un nœud à partir d'un SVG statique interne (jamais de données utilisateur). */
@@ -260,9 +261,38 @@ const SC = (() => {
             el('div', { class: 'user-chip' },
               nom ? el('strong', {}, nom) : el('strong', {}, ROLES[user.role]),
               nom ? el('span', {}, ROLES[user.role] + (user.groupe ? ' · ' + user.groupe : '')) : el('span', {}, 'ENSA Khouribga'))),
+          el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Changer mon mot de passe', title: 'Changer mon mot de passe', onclick: () => changerMotDePasse(user) }, svgIcon(ICON_KEY)),
           logoutBtn)));
     document.body.prepend(header);
     notifications.attacher(cloche, badge, header);
+  }
+
+  /** Message d'erreur, ou null si le nouveau mot de passe convient. Le serveur revérifie. */
+  function verifierNouveau(mdp, repete) {
+    if (mdp.length < 8 || mdp.length > 128) return 'Le mot de passe doit faire entre 8 et 128 caractères.';
+    if (mdp !== repete) return 'Les deux mots de passe sont différents.';
+    return null;
+  }
+
+  async function changerMotDePasse(user) {
+    const champ = (nom, label, autocomplete) => el('div', { class: 'field' }, el('label', { for: 'cmp-' + nom }, label),
+      el('input', { id: 'cmp-' + nom, name: nom, type: 'password', autocomplete, required: true }));
+    const ok = await dialogue({
+      titre: 'Changer mon mot de passe',
+      texte: '8 caractères minimum. Vos autres appareils seront déconnectés.',
+      contenu: el('div', { class: 'stack-fields' },
+        el('input', { class: 'hidden', type: 'text', name: 'username', autocomplete: 'username', value: user.email, tabindex: '-1' }),
+        champ('actuel', 'Mot de passe actuel', 'current-password'),
+        champ('nouveau', 'Nouveau mot de passe', 'new-password'),
+        champ('repete', 'Répétez le nouveau mot de passe', 'new-password')),
+      bouton: 'Changer',
+      onConfirm: async form => {
+        const erreur = form.actuel.value ? verifierNouveau(form.nouveau.value, form.repete.value) : 'Indiquez votre mot de passe actuel.';
+        if (erreur) throw new Error(erreur);
+        await api('/api/mot-de-passe/changement', { method: 'POST', body: { actuel: form.actuel.value, nouveau: form.nouveau.value } });
+      },
+    });
+    if (ok) toast('Mot de passe modifié.');
   }
 
   async function deconnexion() {
@@ -380,5 +410,5 @@ const SC = (() => {
     };
   })();
 
-  return { api, ApiError, token, setToken, el, $, svgIcon, etat, toast, dialogue, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, CATEGORIES_EQUIPEMENT, TYPES_RESA, ROLES, MOIS_COURT };
+  return { api, ApiError, token, setToken, el, $, svgIcon, etat, toast, dialogue, verifierNouveau, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, CATEGORIES_EQUIPEMENT, TYPES_RESA, ROLES, MOIS_COURT };
 })();

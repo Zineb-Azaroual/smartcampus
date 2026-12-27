@@ -30,6 +30,10 @@
     afficher('Votre session a expiré. Reconnectez-vous.', 'info');
   }
 
+  if (new URLSearchParams(location.search).has('motdepasse')) {
+    afficher('Votre mot de passe est enregistré. Connectez-vous.', 'info');
+  }
+
   // Déjà connecté : on passe directement à l'application
   if (SC.token()) {
     try {

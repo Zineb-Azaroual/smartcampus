@@ -135,6 +135,21 @@ Sur une base vide, l'application crée seulement :
 
 Les comptes des professeurs et des étudiants sont créés par l'administrateur (Administration → Utilisateurs). Il n'y a aucune réservation fictive : le tableau de bord se remplit avec l'usage.
 
+### E-mails (mot de passe oublié)
+**Par défaut : Mailpit**, un faux serveur SMTP local et gratuit, lancé avec `docker compose up`. Aucun e-mail ne sort du PC : tous les messages se lisent sur `http://localhost:8025`. Avec l'application lancée hors Docker : `docker compose up -d mailpit`.
+
+**Envoyer de vrais e-mails avec Gmail** (sans nom de domaine) : activer la validation en deux étapes du compte Google, créer un « mot de passe d'application », puis créer un fichier `.env` à la racine (ignoré par Git, à ne jamais partager) :
+```
+SC_SMTP_HOST=smtp.gmail.com
+SC_SMTP_PORT=587
+SC_SMTP_USER=adresse@gmail.com
+SC_SMTP_PASSWORD=mot-de-passe-d-application
+SC_SMTP_AUTH=true
+SC_SMTP_TLS=true
+SC_MAIL_FROM=adresse@gmail.com
+```
+Puis `docker compose up -d`. Le compte SmartCampus testé doit avoir une vraie adresse e-mail. Pour ouvrir le lien depuis un autre appareil du même réseau, ajouter `SC_BASE_URL=http://<adresse IP du PC>:8081`.
+
 ### Lancer sans Docker (base H2 en mémoire)
 ```bash
 mvn clean package
@@ -161,10 +176,13 @@ La cloche de l'en-tête affiche les notifications et les reçoit en temps réel 
 
 ## 📡 API ajoutée (SC-20)
 
-Toutes ces routes exigent `Authorization: Bearer <jeton>`. L'utilisateur est toujours lu depuis le jeton. Erreurs : `{"error": "message en français"}`.
+Toutes ces routes, sauf celles marquées « public », exigent `Authorization: Bearer <jeton>`. L'utilisateur est toujours lu depuis le jeton. Erreurs : `{"error": "message en français"}`.
 
 | Méthode | Route | Rôle | Description |
 | :--- | :--- | :--- | :--- |
+| POST | `/api/mot-de-passe/oubli` | public | `{"email"}` : envoie un lien valable 30 min. Même réponse (204) que le compte existe ou non |
+| POST | `/api/mot-de-passe/reinitialisation` | public | `{"jeton", "nouveau"}` : usage unique, ferme toutes les sessions |
+| POST | `/api/mot-de-passe/changement` | tous | `{"actuel", "nouveau"}` : ferme les autres sessions |
 | GET | `/api/me` | tous | Identité, rôle et groupe de l'utilisateur connecté |
 | GET | `/api/salles?debut=&fin=&type=&departementId=&capaciteMin=` | tous | Salles filtrées ; `disponible` si un créneau est donné |
 | GET | `/api/salles/{id}/occupation?jour=` | tous | Créneaux réservés d'une salle sur un jour |
@@ -205,7 +223,7 @@ Assurez-vous d'avoir installé sur votre machine :
 
 ### 2. Démarrage avec Docker Compose
 
-**Tout lancer (PostgreSQL + application)** à la racine du projet :
+**Tout lancer (PostgreSQL + application + Mailpit)** à la racine du projet :
 
 ```bash
 docker compose up -d --build
