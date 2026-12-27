@@ -7,22 +7,20 @@
   const jeton = location.hash.slice(1);
 
   function afficher(zone, texte, kind = 'error') {
-    zone.textContent = texte;
-    zone.className = 'alert alert-' + kind;
+    zone.classList.remove('alert-ok', 'alert-error');
+    zone.classList.add('alert-' + kind);
+    SC.signaler(zone, texte);
   }
 
   /** Bloque le bouton pendant l'envoi et affiche l'erreur éventuelle. Renvoie true si tout s'est bien passé. */
   async function envoyer(form, zone, path, body) {
     const bouton = form.querySelector('button[type="submit"]');
-    bouton.disabled = true;
     try {
-      await SC.api(path, { method: 'POST', body });
+      await SC.occupe(bouton, () => SC.api(path, { method: 'POST', body }));
       return true;
     } catch (e) {
       afficher(zone, e.message);
       return false;
-    } finally {
-      bouton.disabled = false;
     }
   }
 

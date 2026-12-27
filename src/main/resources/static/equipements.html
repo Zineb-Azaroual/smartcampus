@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Équipements · SmartCampus</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="expect" href="#pret" blocking="render">
 </head>
 <body>
 <main>
   <div class="page-head">
     <div>
       <h1 id="titre">Réserver un équipement</h1>
-      <p class="muted" id="sous-titre">Choisissez un créneau pour consulter le stock disponible (Data Show, tables, bureaux, etc.).</p>
+      <p class="muted" id="sous-titre">Choisissez un créneau pour voir ce qu’il reste en stock.</p>
     </div>
-    <a class="btn hidden" id="lien-mes-resas" href="reservations.html#equipements">Mes réservations</a>
   </div>
 
   <form class="filters" id="filtres" novalidate>
@@ -43,29 +44,19 @@
     <button class="btn btn-primary" type="submit">Voir la disponibilité</button>
   </form>
 
-  <div class="stat-strip" id="stats-equipements"></div>
 
   <section class="section">
     <div class="row">
       <h2 id="resume">Équipements</h2>
       <span class="spacer"></span>
       <label class="toggle-check"><input type="checkbox" id="dispos-seuls"> Disponibles seulement</label>
-      <div class="view-switch" role="group" aria-label="Mode d'affichage">
-        <button type="button" id="vue-grille" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          Grille
-        </button>
-        <button type="button" id="vue-tableau" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-          Tableau
-        </button>
-      </div>
     </div>
-    <div class="card" id="resultats"></div>
+    <div id="resultats"></div>
   </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
 <script src="js/app.js"></script>
 <script src="js/equipements.js"></script>
+<i id="pret" hidden></i>
 </body>
 </html>

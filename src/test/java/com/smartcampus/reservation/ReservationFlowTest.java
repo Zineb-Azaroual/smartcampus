@@ -118,6 +118,29 @@ class ReservationFlowTest {
                 .andExpect(jsonPath("$.error").isNotEmpty());
     }
 
+    @Test
+    void occupationDeToutesLesSallesEnUnSeulAppel() throws Exception {
+        LocalDateTime debut = nouveauJour().atTime(10, 0);
+        long c1 = salle("C1");
+        long e2 = salle("E2");
+        reserver(PROF, c1, debut, debut.plusHours(2), "EVENEMENT", "Jury confidentiel", null).andExpect(status().isCreated());
+        reserver(ETUDIANT, e2, debut, debut.plusHours(1), "EVENEMENT", "Club", null).andExpect(status().isCreated());
+
+        String corps = mvc.perform(get("/api/salles/occupations").param("jour", debut.toLocalDate().toString())
+                        .header("Authorization", bearer(ETUDIANT3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['" + c1 + "'].length()").value(1))
+                .andExpect(jsonPath("$['" + c1 + "'][0].statut").value("CONFIRMEE"))
+                .andExpect(jsonPath("$['" + e2 + "'][0].statut").value("EN_ATTENTE"))
+                .andExpect(jsonPath("$['" + salle("C2") + "']").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        // Ni le motif ni le demandeur ne sont visibles des autres
+        assertThat(corps).doesNotContain("Jury").doesNotContain("Club").doesNotContain("@");
+
+        mvc.perform(get("/api/salles/occupations").param("jour", debut.toLocalDate().toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
     // ------------------------------------------------------------------ demande étudiant (RG5)
 
     @Test
