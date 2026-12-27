@@ -141,18 +141,95 @@ class ReservationFlowTest {
     }
 
     @Test
-    void uneDemandeEnAttenteNeBloquePasMaisLaValidationRevérifie() throws Exception {
+    void validerUneDemandeRefuseLesDemandesConcurrentes() throws Exception {
         LocalDateTime debut = nouveauJour().atTime(14, 0);
         long amphi = salle("Amphi 2");
         long a = id(reserver(ETUDIANT, amphi, debut, debut.plusHours(2), "EVENEMENT", "Club", null)
                 .andExpect(status().isCreated()));
         long b = id(reserver(ETUDIANT3, amphi, debut.plusHours(1), debut.plusHours(3), "EVENEMENT", "BDE", null)
                 .andExpect(status().isCreated()));
+        JsonNode salles = lire(mvc.perform(get("/api/salles").param("debut", debut.toString())
+                        .param("fin", debut.plusHours(2).toString()).header("Authorization", bearer(ETUDIANT2)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (JsonNode s : salles) {
+            if (s.get("id").asLong() == amphi) {
+                assertThat(s.get("disponible").asBoolean()).isTrue();
+                assertThat(s.get("demandesEnAttente").asInt()).isEqualTo(2);
+            }
+        }
 
         mvc.perform(post("/api/reservations/" + a + "/validation").header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isOk());
+
+        assertThat(contientId(get("/api/reservations/en-attente"), ADMIN, b)).isFalse();
+        assertThat(notification(ETUDIANT3, "REFUS_DEMANDE", b).get("message").asText())
+                .contains("attribuée à une autre réservation");
         mvc.perform(post("/api/reservations/" + b + "/validation").header("Authorization", bearer(ADMIN)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Cette demande a déjà été traitée."));
+    }
+
+    @Test
+    void unProfesseurQuiReserveRefuseLesDemandesEnAttente() throws Exception {
+        LocalDateTime debut = nouveauJour().atTime(10, 0);
+        long b1 = salle("B1");
+        long demande = id(reserver(ETUDIANT, b1, debut, debut.plusHours(1), "EVENEMENT", "Club", null)
+                .andExpect(status().isCreated()));
+
+        reserver(PROF, b1, debut, debut.plusHours(2), "COURS", "Cours : Réseaux", "RESEAUX-1")
+                .andExpect(status().isCreated());
+
+        assertThat(notification(ETUDIANT, "REFUS_DEMANDE", demande)).isNotNull();
+        assertThat(contientId(get("/api/reservations/en-attente"), ADMIN, demande)).isFalse();
+    }
+
+    @Test
+    void personneNeReserveDeuxFoisLeMemeCreneau() throws Exception {
+        LocalDateTime debut = nouveauJour().atTime(10, 0);
+        reserver(ETUDIANT2, salle("C3"), debut, debut.plusHours(1), "EVENEMENT", "Club", null)
+                .andExpect(status().isCreated());
+        reserver(ETUDIANT2, salle("C3"), debut, debut.plusHours(1), "EVENEMENT", "Club", null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith(
+                        "Vous avez déjà une demande en attente sur ce créneau : C3")));
+        reserver(PROF2, salle("A1"), debut, debut.plusHours(2), "EVENEMENT", "Réunion", null)
+                .andExpect(status().isCreated());
+        reserver(PROF2, salle("A2"), debut.plusHours(1), debut.plusHours(3), "EVENEMENT", "Réunion", null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith(
+                        "Vous avez déjà une réservation sur ce créneau : A1")));
+    }
+
+    @Test
+    void reservationsSimultaneesSurLaMemeSalle() throws Exception {
+        LocalDateTime debut = nouveauJour().atTime(16, 0);
+        long amphi = salle("Amphithéâtre");
+        String[] profs = {PROF, PROF2, "prof.amrani@smartcampus.ma", "prof.alaoui@smartcampus.ma",
+                "prof.berrada@smartcampus.ma", "prof.sebti@smartcampus.ma", "prof.ouazzani@smartcampus.ma",
+                "prof.elmansouri@smartcampus.ma"};
+        for (String p : profs) {
+            bearer(p);
+        }
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(profs.length);
+        java.util.concurrent.CountDownLatch depart = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<Integer>> resultats = new java.util.ArrayList<>();
+        for (String p : profs) {
+            resultats.add(pool.submit(() -> {
+                depart.await();
+                return reserver(p, amphi, debut, debut.plusHours(2), "EVENEMENT", "Conférence", null)
+                        .andReturn().getResponse().getStatus();
+            }));
+        }
+        depart.countDown();
+        java.util.List<Integer> codes = new java.util.ArrayList<>();
+        for (java.util.concurrent.Future<Integer> f : resultats) {
+            codes.add(f.get(30, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+
+        assertThat(codes).containsOnly(201, 409);
+        assertThat(codes.stream().filter(c -> c == 201).count()).isEqualTo(1);
     }
 
     @Test
@@ -455,7 +532,7 @@ class ReservationFlowTest {
                 return s.get("id").asLong();
             }
         }
-        throw new AssertionError("Salle absente des données de démo : " + code);
+        throw new AssertionError("Salle absente de l'inventaire : " + code);
     }
 
     /** Notification du type donné liée à la réservation, ou null. */

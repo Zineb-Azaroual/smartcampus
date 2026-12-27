@@ -37,7 +37,8 @@ services:
       SC_DB_URL: jdbc:postgresql://postgres:5432/smartcampus
       SC_DB_USER: smartcampus
       SC_DB_PASSWORD: smartcampus_dev
-      SC_DEMO_DATA: "true"
+      SC_ADMIN_EMAIL: ${SC_ADMIN_EMAIL:-admin@smartcampus.ma}
+      SC_ADMIN_PASSWORD: ${SC_ADMIN_PASSWORD:-}
 
     ports:
       - "8081:8081"

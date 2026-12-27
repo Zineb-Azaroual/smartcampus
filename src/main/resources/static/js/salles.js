@@ -69,6 +69,13 @@
     $('#resume').textContent = libres + ' salle' + (libres > 1 ? 's' : '') + ' libre' + (libres > 1 ? 's' : '')
       + ' sur ' + salles.length + ' · ' + SC.creneau(debut, fin);
     const visibles = libresSeules.checked ? salles.filter(s => s.disponible) : salles;
+    const filtre = form.type.value || form.departement.value || form.capacite.value;
+    if (!salles.length && !filtre) {
+      SC.etat(resultats, 'empty', "Aucune salle n'est encore enregistrée.",
+        peutReserver ? "Les salles sont ajoutées par l'administration." : null);
+      if (!peutReserver) resultats.firstChild.append(el('a', { href: 'admin.html#salles' }, 'Ajouter des salles'));
+      return;
+    }
     if (!visibles.length) {
       SC.etat(resultats, 'empty', salles.length ? 'Aucune salle libre sur ce créneau.' : 'Aucune salle ne correspond aux filtres.',
         'Essayez un autre horaire ou retirez un filtre.');
@@ -79,7 +86,8 @@
       el('td', {}, SC.TYPES_SALLE[s.type]),
       el('td', {}, s.departementNom || '—'),
       el('td', { class: 'num' }, s.capacite),
-      el('td', {}, s.disponible ? el('span', { class: 'pill ok' }, 'Libre') : el('span', { class: 'pill muted' }, 'Occupée')),
+      el('td', {}, s.disponible ? el('span', { class: 'pill ok' }, 'Libre') : el('span', { class: 'pill muted' }, 'Occupée'),
+        s.disponible && s.demandesEnAttente ? el('span', { class: 'note' }, s.demandesEnAttente === 1 ? '1 demande en attente' : s.demandesEnAttente + ' demandes en attente') : null),
       el('td', { class: 'num' }, actions(s, debut, fin))));
     resultats.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
       el('thead', {}, el('tr', {}, el('th', {}, 'Salle'), el('th', {}, 'Type'), el('th', {}, 'Département'),
@@ -90,6 +98,9 @@
   function actions(salle, debut, fin) {
     const voir = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => voirJournee(salle, debut) }, 'Occupation du jour');
     if (!peutReserver) return voir;
+    if (SC.date(debut).getTime() <= Date.now()) {
+      return el('div', { class: 'row end' }, voir, el('span', { class: 'small muted' }, 'Créneau passé'));
+    }
     if (salle.disponible) {
       return el('div', { class: 'row' }, voir,
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => reserver(salle, debut, fin) }, 'Réserver'));
@@ -142,7 +153,13 @@
     const contenu = el('div', { class: 'stack' },
       typeChoix, groupe, motif,
       el('div', { class: 'field' }, el('span', { class: 'label' }, 'Déjà réservé ce jour-là'), await listeOccupation(salle, debut.slice(0, 10))),
-      estProf ? null : el('p', { class: 'alert alert-info' }, "Votre demande sera envoyée à l'administration. Vous serez notifié de sa réponse."));
+      estProf ? null : el('p', { class: 'alert alert-info' }, "Votre demande sera envoyée à l'administration. Vous serez notifié de sa réponse."),
+      !estProf && salle.demandesEnAttente ? el('p', { class: 'small muted' },
+        (salle.demandesEnAttente === 1 ? 'Une demande vise' : salle.demandesEnAttente + ' demandes visent')
+        + " déjà cette salle sur ce créneau. L'administration n'en retiendra qu'une ; les autres seront refusées automatiquement.") : null,
+      estProf && salle.demandesEnAttente ? el('p', { class: 'small muted' },
+        (salle.demandesEnAttente === 1 ? 'Une demande étudiante est en attente' : salle.demandesEnAttente + ' demandes étudiantes sont en attente')
+        + ' sur ce créneau : votre réservation passe en priorité et les demandeurs seront prévenus.') : null);
     if (estProf) {
       contenu.addEventListener('change', e => {
         if (e.target.name === 'type') groupe.classList.toggle('hidden', e.target.value !== 'COURS');
@@ -164,7 +181,11 @@
         try {
           return await api('/api/reservations', { method: 'POST', body: { salleId: salle.id, debut, fin, type, motif: texteMotif, groupe: g || null } });
         } catch (e) {
-          if (e.status === 409) conflit = true;
+          if (e.status === 409) {
+            conflit = true;
+            rechercher();
+            throw new Error(e.message.includes('déjà réservée') ? e.message + ' La liste des salles a été mise à jour.' : e.message);
+          }
           throw e;
         }
       },

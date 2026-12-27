@@ -100,6 +100,7 @@ public class ReservationService {
 
         Salle salle = salleVerrouillee(req.salleId());
         verifierLibre(salle, req.debut(), req.fin(), AUCUNE); // RG7 (et séquence « demande étudiant »)
+        verifierPasDejaOccupe(user, req.debut(), req.fin());
         UserEntity demandeur = utilisateur(user.id());
 
         Reservation r = reservations.save(new Reservation(salle, demandeur, req.debut(), req.fin(),
@@ -107,6 +108,7 @@ public class ReservationService {
 
         if (statut == StatutReservation.CONFIRMEE) {
             events.publishEvent(new ReservationConfirmedEvent(r.getId(), demandeur.getId(), salle.getCode(), creneau(r)));
+            refuserDemandesConcurrentes(r, null);
         } else {
             for (UserEntity admin : users.findByRoleAndActiveTrue(Role.ADMIN.name())) {
                 events.publishEvent(new ReservationRequestedEvent(r.getId(), admin.getId(),
@@ -130,9 +132,11 @@ public class ReservationService {
         if (r.getStatut() == StatutReservation.EN_ATTENTE) {
             verifierLibre(salle, r.getDebut(), r.getFin(), r.getId());
         }
-        r.valider(utilisateur(admin.id()));
+        UserEntity traitePar = utilisateur(admin.id());
+        r.valider(traitePar);
         events.publishEvent(new ReservationConfirmedEvent(r.getId(), r.getDemandeur().getId(),
                 salle.getCode(), creneau(r)));
+        refuserDemandesConcurrentes(r, traitePar);
         return ReservationDto.of(r);
     }
 
@@ -190,6 +194,7 @@ public class ReservationService {
         }
         if (etaitConfirmee) {
             libererCreneau(ancienne, r.getDebut(), r.getFin());
+            refuserDemandesConcurrentes(r, user.is(Role.ADMIN) ? utilisateur(user.id()) : null);
         }
         return ReservationDto.of(r);
     }
@@ -356,6 +361,29 @@ public class ReservationService {
                 alertes.delete(a);
             }
         }
+    }
+
+    private void refuserDemandesConcurrentes(Reservation confirmee, UserEntity traitePar) {
+        String raison = "la salle " + confirmee.getSalle().getCode()
+                + " a été attribuée à une autre réservation sur ce créneau.";
+        for (Reservation autre : reservations.findChevauchements(confirmee.getSalle().getId(), confirmee.getDebut(),
+                confirmee.getFin(), StatutReservation.EN_ATTENTE, confirmee.getId())) {
+            autre.refuser(traitePar, raison);
+            events.publishEvent(new ReservationRefusedEvent(autre.getId(), autre.getDemandeur().getId(),
+                    autre.getSalle().getCode(), creneau(autre), raison));
+        }
+    }
+
+    private void verifierPasDejaOccupe(CurrentUser user, LocalDateTime debut, LocalDateTime fin) {
+        reservations.findDuDemandeurSurPeriode(user.id(), debut, fin,
+                        EnumSet.of(StatutReservation.CONFIRMEE, StatutReservation.EN_ATTENTE)).stream()
+                .findFirst()
+                .ifPresent(existante -> {
+                    String quoi = existante.getStatut() == StatutReservation.EN_ATTENTE
+                            ? "une demande en attente" : "une réservation";
+                    throw ApiException.conflict("Vous avez déjà " + quoi + " sur ce créneau : "
+                            + existante.getSalle().getCode() + ", " + creneau(existante) + ".");
+                });
     }
 
     private void verifierCreneau(LocalDateTime debut, LocalDateTime fin) {

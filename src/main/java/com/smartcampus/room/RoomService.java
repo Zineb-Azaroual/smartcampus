@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -79,28 +80,38 @@ public class RoomService {
             throw ApiException.badRequest("Indiquez à la fois le début et la fin du créneau.");
         }
         Set<Long> occupees = Set.of();
+        Map<Long, Long> enAttente = Map.of();
         if (debut != null) {
             if (!fin.isAfter(debut)) {
                 throw ApiException.badRequest("La fin doit être après le début.");
             }
-            occupees = reservations.findSurPeriode(debut, fin, EnumSet.of(StatutReservation.CONFIRMEE)).stream()
+            List<Reservation> surCreneau = reservations.findSurPeriode(debut, fin,
+                    EnumSet.of(StatutReservation.CONFIRMEE, StatutReservation.EN_ATTENTE));
+            occupees = surCreneau.stream()
+                    .filter(r -> r.getStatut() == StatutReservation.CONFIRMEE)
                     .map(r -> r.getSalle().getId())
                     .collect(Collectors.toSet());
+            enAttente = surCreneau.stream()
+                    .filter(r -> r.getStatut() == StatutReservation.EN_ATTENTE)
+                    .collect(Collectors.groupingBy(r -> r.getSalle().getId(), Collectors.counting()));
         }
         Set<Long> busy = occupees;
+        Map<Long, Long> demandes = enAttente;
         boolean avecCreneau = debut != null;
         return salles.findAllByOrderByCodeAsc().stream()
                 .filter(s -> type == null || s.getType() == type)
                 .filter(s -> departementId == null
                         || (s.getDepartement() != null && s.getDepartement().getId().equals(departementId)))
                 .filter(s -> capaciteMin == null || s.getCapacite() >= capaciteMin)
-                .map(s -> SalleDto.of(s, avecCreneau ? !busy.contains(s.getId()) : null))
+                .map(s -> avecCreneau
+                        ? SalleDto.of(s, !busy.contains(s.getId()), demandes.getOrDefault(s.getId(), 0L).intValue())
+                        : SalleDto.of(s))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public SalleDto salle(Long id) {
-        return SalleDto.of(trouver(id), null);
+        return SalleDto.of(trouver(id));
     }
 
     @Transactional
@@ -109,7 +120,7 @@ public class RoomService {
         String code = req.code().trim();
         verifierCodeLibre(code, null);
         Salle s = new Salle(code, req.type(), req.capacite(), departementPour(req));
-        return SalleDto.of(salles.save(s), null);
+        return SalleDto.of(salles.save(s));
     }
 
     @Transactional
@@ -119,7 +130,7 @@ public class RoomService {
         String code = req.code().trim();
         verifierCodeLibre(code, id);
         s.modifier(code, req.type(), req.capacite(), departementPour(req));
-        return SalleDto.of(s, null);
+        return SalleDto.of(s);
     }
 
     /** Créneaux confirmés et demandes en attente d'une salle pour un jour donné. */

@@ -40,16 +40,20 @@
         SC.etat(zoneDemandes, 'empty', 'Aucune demande en attente.', 'Les nouvelles demandes des étudiants apparaissent ici et dans vos notifications.');
         return;
       }
+      const concurrentes = r => liste.filter(o => o.id !== r.id && o.salleId === r.salleId && o.debut < r.fin && o.fin > r.debut);
       zoneDemandes.replaceChildren(el('ul', { class: 'resa-list' }, liste.map(r => {
         const d = SC.date(r.debut);
         const passee = d.getTime() <= Date.now();
+        const autres = concurrentes(r);
         return el('li', { class: 'resa' },
           el('div', { class: 'date-block', 'aria-hidden': 'true' }, el('span', { class: 'd' }, d.getDate()), el('span', { class: 'm' }, SC.MOIS_COURT[d.getMonth()])),
           el('div', {},
             el('div', { class: 'title' }, r.salleCode + ' · ' + r.motif),
             el('div', { class: 'meta' }, SC.creneau(r.debut, r.fin)),
             el('div', { class: 'meta' }, 'Demandé par ' + r.demandeurNom + ' · ' + SC.jour(SC.date(r.creeLe))),
-            passee ? el('div', { class: 'reason' }, 'Créneau passé : à refuser.') : null),
+            passee ? el('div', { class: 'reason' }, 'Créneau passé : à refuser.') : null,
+            autres.length ? el('span', { class: 'note' }, 'Même salle, même créneau que ' + autres.map(o => o.demandeurNom).join(', ')
+              + '. Valider cette demande refusera ' + (autres.length > 1 ? 'les autres' : "l'autre") + '.') : null),
           el('div', { class: 'resa-actions' },
             el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: () => refuser(r) }, 'Refuser'),
             passee ? null : el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => valider(r) }, 'Valider')));
@@ -64,6 +68,7 @@
     try {
       await api('/api/reservations/' + r.id + '/validation', { method: 'POST' });
       SC.toast('Demande validée. ' + r.demandeurNom + ' est prévenu(e).');
+      charges.delete('reservations');
     } catch (e) {
       SC.toast(e.message, 'error');
     }
