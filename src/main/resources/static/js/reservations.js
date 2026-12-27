@@ -57,6 +57,36 @@ const ActionsReservation = (() => {
   return { annuler, changerSalle };
 })();
 
+/** Actions partagées avec la page Administration pour les réservations d'équipements. */
+const ActionsEquipement = (() => {
+  const { el, api } = SC;
+
+  async function annuler(r, { parAdmin = false } = {}) {
+    const raison = el('textarea', { name: 'raison', maxlength: 500, required: parAdmin || null,
+      placeholder: parAdmin ? 'ex. Matériel en maintenance' : 'Facultatif' });
+    const consequences = [];
+    if (r.statut === 'CONFIRMEE') consequences.push('Les unités réservées seront remises dans le stock disponible.');
+    if (parAdmin) consequences.push(r.demandeurNom + ' sera prévenu(e) avec la raison.');
+    consequences.push("L'annulation ne peut pas être reprise.");
+    return SC.dialogue({
+      titre: 'Annuler la réservation de ' + r.quantite + ' × ' + r.equipementNom + ' ?',
+      texte: SC.creneau(r.debut, r.fin) + ' · ' + r.motif,
+      contenu: el('div', { class: 'stack' },
+        el('ul', { class: 'small muted' }, consequences.map(c => el('li', {}, c))),
+        el('div', { class: 'field' }, el('label', {}, parAdmin ? "Raison de l'annulation" : 'Raison', raison))),
+      bouton: 'Annuler la réservation',
+      danger: true,
+      onConfirm: async f => {
+        const texte = f.raison.value.trim();
+        if (parAdmin && !texte) { f.raison.focus(); throw new Error("Indiquez la raison : elle est envoyée au demandeur."); }
+        return api('/api/reservations-equipements/' + r.id + '/annulation', { method: 'POST', body: { raison: texte || null } });
+      },
+    });
+  }
+
+  return { annuler };
+})();
+
 (async () => {
   const { el, $, api } = SC;
   if (!document.getElementById('a-venir')) return; // fichier chargé par admin.html pour ActionsReservation
@@ -66,6 +96,7 @@ const ActionsReservation = (() => {
   const aVenir = $('#a-venir');
   const historique = $('#historique');
   const alertes = $('#alertes');
+  const resasEquipements = $('#resas-equipements');
 
   function ligne(r, active) {
     const d = SC.date(r.debut);
@@ -121,7 +152,38 @@ const ActionsReservation = (() => {
     }
   }
 
-  document.addEventListener('sc:notification', () => { charger(); chargerAlertes(); });
+  async function chargerEquipements() {
+    if (!resasEquipements) return;
+    SC.etat(resasEquipements, 'loading', 'Chargement…');
+    try {
+      const liste = await api('/api/reservations-equipements/mes');
+      if (!liste.length) {
+        SC.etat(resasEquipements, 'empty', 'Aucune réservation d’équipement.', 'Réservez un Data Show, des tables ou des bureaux depuis la page Équipements.');
+        return;
+      }
+      const now = Date.now();
+      resasEquipements.replaceChildren(el('ul', { class: 'resa-list' }, liste.slice(0, 30).map(r => {
+        const d = SC.date(r.debut);
+        const active = d.getTime() >= 0 && SC.date(r.fin).getTime() > now && (r.statut === 'EN_ATTENTE' || r.statut === 'CONFIRMEE');
+        const raison = r.statut === 'REFUSEE' ? 'Refusée : ' + r.raisonRefus
+          : r.statut === 'ANNULEE' && r.raisonAnnulation ? 'Annulée : ' + r.raisonAnnulation : null;
+        return el('li', { class: 'resa' },
+          el('div', { class: 'date-block', 'aria-hidden': 'true' }, el('span', { class: 'd' }, d.getDate()), el('span', { class: 'm' }, SC.MOIS_COURT[d.getMonth()])),
+          el('div', {},
+            el('div', { class: 'row' }, el('span', { class: 'title' }, r.quantite + ' × ' + r.equipementNom + ' (' + r.equipementCode + ')'), SC.pill(r.statut)),
+            el('div', { class: 'meta' }, SC.creneau(r.debut, r.fin), ' · ', r.motif),
+            raison ? el('div', { class: 'reason' }, raison) : null),
+          active ? el('div', { class: 'resa-actions' },
+            el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: async () => { if (await ActionsEquipement.annuler(r)) { SC.toast('Réservation annulée.'); chargerEquipements(); } } }, 'Annuler'))
+            : el('span'));
+      })));
+    } catch (e) {
+      SC.etat(resasEquipements, 'error', 'Impossible de charger vos réservations d’équipement.', e.message);
+    }
+  }
+
+  document.addEventListener('sc:notification', () => { charger(); chargerAlertes(); chargerEquipements(); });
   charger();
   chargerAlertes();
+  chargerEquipements();
 })();

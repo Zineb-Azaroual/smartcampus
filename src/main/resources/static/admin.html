@@ -19,6 +19,7 @@
     <button class="tab" role="tab" id="tab-demandes" aria-controls="panel-demandes" data-tab="demandes">Demandes <span class="tag" id="nb-demandes">…</span></button>
     <button class="tab" role="tab" id="tab-reservations" aria-controls="panel-reservations" data-tab="reservations">Réservations</button>
     <button class="tab" role="tab" id="tab-salles" aria-controls="panel-salles" data-tab="salles">Salles et départements</button>
+    <button class="tab" role="tab" id="tab-equipements" aria-controls="panel-equipements" data-tab="equipements">Équipements <span class="tag" id="nb-demandes-equip">…</span></button>
     <button class="tab" role="tab" id="tab-utilisateurs" aria-controls="panel-utilisateurs" data-tab="utilisateurs">Utilisateurs</button>
   </div>
 
@@ -63,6 +64,41 @@
           </form>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="panel-equipements" role="tabpanel" aria-labelledby="tab-equipements" class="hidden">
+    <div class="section" style="margin-top:0">
+      <h2>Demandes d’équipements en attente</h2>
+      <div class="card section" id="demandes-equip"></div>
+    </div>
+
+    <div class="section">
+      <div class="row">
+        <h2>Catalogue des équipements</h2>
+        <span class="spacer"></span>
+        <button class="btn btn-primary btn-sm" type="button" id="nouvel-equipement">Ajouter un équipement</button>
+      </div>
+      <div class="card section" id="catalogue-equip"></div>
+    </div>
+
+    <div class="section">
+      <h2>Toutes les réservations d’équipements</h2>
+      <form class="filters section" id="filtre-resa-equip">
+        <div class="field"><label for="eq-du">Du</label><input id="eq-du" type="date" required></div>
+        <div class="field"><label for="eq-au">Au</label><input id="eq-au" type="date" required></div>
+        <div class="field"><label for="eq-statut">Statut</label>
+          <select id="eq-statut">
+            <option value="">Tous</option>
+            <option value="CONFIRMEE">Confirmées</option>
+            <option value="EN_ATTENTE">En attente</option>
+            <option value="REFUSEE">Refusées</option>
+            <option value="ANNULEE">Annulées</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Afficher</button>
+      </form>
+      <div class="card section" id="resas-equip-admin"></div>
     </div>
   </section>
 

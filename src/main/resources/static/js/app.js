@@ -115,6 +115,13 @@ const SC = (() => {
     ANNULEE: { label: 'Annulée', cls: 'muted' },
   };
   const TYPES_SALLE = { SALLE_COURS: 'Salle de cours', SALLE_INFO: 'Salle informatique', AMPHI: 'Amphi' };
+  const CATEGORIES_EQUIPEMENT = {
+    AUDIOVISUEL: 'Audiovisuel',
+    MOBILIER: 'Mobilier',
+    INFORMATIQUE: 'Informatique',
+    LABORATOIRE: 'Laboratoire',
+    AUTRE: 'Autre',
+  };
   const TYPES_RESA = { COURS: 'Cours', EVENEMENT: 'Événement' };
   const ROLES = { STUDENT: 'Étudiant', PROFESSOR: 'Professeur', ADMIN: 'Administrateur' };
 
@@ -179,6 +186,7 @@ const SC = (() => {
   const PAGES = [
     { href: 'salles.html', label: 'Réserver une salle', roles: ['STUDENT', 'PROFESSOR'] },
     { href: 'salles.html', label: 'Salles', roles: ['ADMIN'] },
+    { href: 'equipements.html', label: 'Équipements', roles: ['STUDENT', 'PROFESSOR', 'ADMIN'] },
     { href: 'reservations.html', label: 'Mes réservations', roles: ['STUDENT', 'PROFESSOR'] },
     { href: 'emploi-du-temps.html', label: 'Emploi du temps', roles: ['STUDENT', 'PROFESSOR', 'ADMIN'] },
     { href: 'admin.html', label: 'Administration', roles: ['ADMIN'] },
@@ -347,5 +355,5 @@ const SC = (() => {
     };
   })();
 
-  return { api, ApiError, token, setToken, el, $, etat, toast, dialogue, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, TYPES_RESA, ROLES, MOIS_COURT };
+  return { api, ApiError, token, setToken, el, $, etat, toast, dialogue, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, CATEGORIES_EQUIPEMENT, TYPES_RESA, ROLES, MOIS_COURT };
 })();
