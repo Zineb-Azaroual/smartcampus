@@ -8,32 +8,13 @@
 
   if (!peutReserver) {
     $('#titre').textContent = 'Salles';
-    $('#sous-titre').textContent = 'Disponibilité des salles sur un créneau. La gestion se fait dans Administration.';
+    $('#sous-titre').textContent = 'Chaque ligne montre la journée d’une salle. La gestion se fait dans Administration.';
   }
 
   const form = $('#filtres');
   const resultats = $('#resultats');
-  const statsZone = $('#stats-salles');
   const libresSeules = $('#libres-seules');
-  const btnGrille = $('#vue-grille');
-  const btnTableau = $('#vue-tableau');
-  let modeVue = 'grille';
-  let derniere = null; // { salles, debut, fin }
-
-  const ICON_SALLE = {
-    SALLE_COURS: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20v14H2z"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>',
-    SALLE_INFO: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>',
-    AMPHI: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 17v-4h6v4"/></svg>',
-  };
-  const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
-  const ICON_USERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
-  const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-
-  function statCard(icon, cls, valeur, label) {
-    return el('div', { class: 'stat-card' },
-      el('div', { class: 'stat-icon ' + cls }, SC.svgIcon(icon)),
-      el('div', { class: 'stat-meta' }, el('div', { class: 'stat-value' }, valeur), el('div', { class: 'stat-label' }, label)));
-  }
+  let derniere = null; // { salles, occupations, debut, fin }
 
   // Créneau par défaut : la prochaine heure pleine, pour 2 h (demain si la journée est finie)
   const maintenant = new Date();
@@ -73,8 +54,8 @@
     if (form.capacite.value) params.set('capaciteMin', form.capacite.value);
     SC.etat(resultats, 'loading', 'Recherche des salles…');
     try {
-      const salles = await api('/api/salles?' + params);
-      derniere = { salles, debut: c.debut, fin: c.fin };
+      const [salles, occupations] = await Promise.all([api('/api/salles?' + params), api('/api/salles/occupations?jour=' + form.jour.value)]);
+      derniere = { salles, occupations, debut: c.debut, fin: c.fin };
       dessiner();
     } catch (e) {
       SC.etat(resultats, 'error', 'Recherche impossible.', e.message);
@@ -83,20 +64,10 @@
 
   function dessiner() {
     if (!derniere) return;
-    const { salles, debut, fin } = derniere;
+    const { salles, occupations, debut, fin } = derniere;
     const libres = salles.filter(s => s.disponible).length;
-    const occupees = salles.length - libres;
-    const totalDemandes = salles.reduce((sum, s) => sum + (s.demandesEnAttente || 0), 0);
-    const maxCap = salles.filter(s => s.disponible).reduce((m, s) => Math.max(m, s.capacite), 0);
-    if (statsZone) {
-      statsZone.replaceChildren(
-        statCard(ICON_OK, 'ok', libres, 'Salles libres'),
-        statCard(ICON_SALLE.AMPHI, 'muted', occupees, 'Salles occupées'),
-        statCard(ICON_USERS, '', maxCap ? maxCap + ' pl.' : '—', 'Plus grande capacité libre'),
-        statCard(ICON_CLOCK, 'warn', totalDemandes, 'Demandes en attente'));
-    }
-    $('#resume').textContent = libres + ' salle' + (libres > 1 ? 's' : '') + ' libre' + (libres > 1 ? 's' : '')
-      + ' sur ' + salles.length + ' · ' + SC.creneau(debut, fin);
+    $('#resume').textContent = !salles.length ? 'Aucune salle' : libres + ' salle' + (libres > 1 ? 's' : '') + ' libre' + (libres > 1 ? 's' : '')
+      + ' sur ' + salles.length + ', ' + SC.creneau(debut, fin);
     const visibles = libresSeules.checked ? salles.filter(s => s.disponible) : salles;
     const filtre = form.type.value || form.departement.value || form.capacite.value;
     if (!salles.length && !filtre) {
@@ -110,65 +81,81 @@
         'Essayez un autre horaire ou retirez un filtre.');
       return;
     }
-    if (modeVue === 'grille') {
-      resultats.replaceChildren(el('div', { class: 'resource-grid' }, visibles.map(s =>
-        el('article', { class: 'resource-card' + (s.disponible ? '' : ' is-busy') },
-          el('div', { class: 'resource-card-head' },
-            el('div', { class: 'resource-icon type-' + s.type }, SC.svgIcon(ICON_SALLE[s.type] || ICON_SALLE.SALLE_COURS)),
-            s.disponible ? el('span', { class: 'pill ok' }, 'Libre') : el('span', { class: 'pill muted' }, 'Occupée')),
-          el('div', {},
-            el('div', { class: 'resource-title' }, s.code),
-            el('div', { class: 'resource-meta', style: 'margin-top:4px' },
-              el('span', {}, SC.TYPES_SALLE[s.type]),
-              s.departementNom ? el('span', {}, '· ' + s.departementNom) : el('span', {}, '· Espace commun'))),
-          el('div', { class: 'resource-meta' },
-            el('span', { class: 'resource-code' }, s.capacite + ' places'),
-            s.disponible && s.demandesEnAttente ? el('span', { class: 'note' }, s.demandesEnAttente === 1 ? '1 demande en attente' : s.demandesEnAttente + ' demandes en attente') : null),
-          el('div', { class: 'resource-actions' }, actionsCarte(s, debut, fin))))));
-      return;
-    }
-    const lignes = visibles.map(s => el('tr', { class: s.disponible ? '' : 'is-busy' },
-      el('td', { class: 'code' }, s.code),
-      el('td', {}, SC.TYPES_SALLE[s.type]),
-      el('td', {}, s.departementNom || '—'),
-      el('td', { class: 'num' }, s.capacite),
-      el('td', {}, s.disponible ? el('span', { class: 'pill ok' }, 'Libre') : el('span', { class: 'pill muted' }, 'Occupée'),
-        s.disponible && s.demandesEnAttente ? el('span', { class: 'note' }, s.demandesEnAttente === 1 ? '1 demande en attente' : s.demandesEnAttente + ' demandes en attente') : null),
-      el('td', { class: 'num' }, actions(s, debut, fin))));
-    resultats.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
-      el('thead', {}, el('tr', {}, el('th', {}, 'Salle'), el('th', {}, 'Type'), el('th', {}, 'Département'),
-        el('th', { class: 'num' }, 'Places'), el('th', {}, 'Disponibilité'), el('th', { class: 'num' }, el('span', { class: 'sr-only' }, 'Actions')))),
-      el('tbody', {}, lignes))));
+    // Groupées par département, dans l'ordre des codes (A, B, C…) ; les espaces communs (amphis) en dernier
+    const groupes = new Map();
+    visibles.forEach(s => {
+      const cle = s.departementNom || '';
+      if (!groupes.has(cle)) groupes.set(cle, []);
+      groupes.get(cle).push(s);
+    });
+    const cles = [...groupes.keys()].sort((a, b) => !a - !b);
+    SC.remplir(resultats, [el('div', { class: 'board' }, echelle(debut),
+      cles.map(cle => [el('h3', { dataset: { cle: 'g' + cle } }, cle || 'Espaces communs'), groupes.get(cle).map(s => ligne(s, occupations[s.id] || [], debut, fin))])),
+    el('div', { class: 'legend' },
+      el('span', {}, el('i', { class: 'legend-choix' }), 'Votre créneau'),
+      el('span', {}, el('i', { class: 'legend-pris' }), 'Réservée'),
+      el('span', {}, el('i', { class: 'legend-demande' }), 'Demande en attente'))]);
   }
 
-  function actionsCarte(salle, debut, fin) {
-    const voir = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => voirJournee(salle, debut) }, 'Occupation');
-    if (!peutReserver) return [voir];
-    if (SC.date(debut).getTime() <= Date.now()) {
-      return [voir, el('span', { class: 'small muted' }, 'Passé')];
+  /** Bloc placé sur la journée : left et width en % (posés par script, la CSP interdit l'attribut style). */
+  function bloc(classe, cle, debut, fin, texte) {
+    const jourIso = derniere.debut.slice(0, 10);
+    const a = SC.position(SC.date(debut), jourIso), b = SC.position(SC.date(fin), jourIso);
+    if (b <= a) return null;
+    const n = el('span', { class: classe, dataset: { cle } }, texte);
+    n.style.left = a + '%';
+    n.style.width = (b - a) + '%';
+    return n;
+  }
+
+  function maintenantSur(debut) {
+    const now = new Date();
+    if (SC.isoJour(now) !== debut.slice(0, 10)) return null;
+    const x = SC.position(now, debut.slice(0, 10));
+    if (x <= 0 || x >= 100) return null;
+    const n = el('span', { class: 'now', title: 'Maintenant' });
+    n.style.left = x + '%';
+    return n;
+  }
+
+  function echelle(debut) {
+    const { debut: h0, fin: h1 } = SC.PLAGE;
+    const heures = [];
+    for (let h = h0; h <= h1; h += 2) {
+      const n = el('span', {}, h + ' h');
+      n.style.left = ((h - h0) / (h1 - h0) * 100) + '%';
+      heures.push(n);
     }
-    if (salle.disponible) {
-      return [voir, el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => reserver(salle, debut, fin) }, 'Réserver')];
-    }
-    return [voir, el('button', { class: 'btn btn-sm', type: 'button', onclick: () => alerter(salle, debut, fin) }, 'M’alerter')];
+    return el('div', { class: 'board-scale', 'aria-hidden': 'true' }, el('div', { class: 'hours-x' }, heures, maintenantSur(debut)));
+  }
+
+  function ligne(s, occ, debut, fin) {
+    const heures = o => SC.heure(SC.date(o.debut)) + '–' + SC.heure(SC.date(o.fin));
+    const resume = occ.length
+      ? occ.map(o => (o.statut === 'EN_ATTENTE' ? 'demande en attente ' : 'réservée ') + heures(o)).join(', ')
+      : 'aucune réservation ce jour-là';
+    return el('div', { class: 'room' + (s.disponible ? '' : ' is-busy'), dataset: { cle: 's' + s.id } },
+      el('div', { class: 'room-id' },
+        el('button', { class: 'link', type: 'button', title: 'Voir la journée', onclick: () => voirJournee(s, debut) }, s.code),
+        el('span', {}, s.capacite + ' places' + (s.type === 'SALLE_INFO' ? ', informatique' : ''))),
+      el('div', { class: 'track', role: 'img', 'aria-label': s.code + ' : ' + resume },
+        occ.map(o => bloc(o.statut === 'EN_ATTENTE' ? 'demande' : 'pris', [s.id, o.statut, o.debut, o.fin].join('|'), o.debut, o.fin,
+          occ.some(x => x !== o && x.debut < o.fin && x.fin > o.debut) ? '' : heures(o))),
+        bloc('choix', 'c' + s.id, debut, fin), maintenantSur(debut)),
+      el('div', { class: 'room-act' }, actions(s, debut, fin)));
   }
 
   function actions(salle, debut, fin) {
-    const voir = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => voirJournee(salle, debut) }, 'Occupation du jour');
-    if (!peutReserver) return voir;
-    if (SC.date(debut).getTime() <= Date.now()) {
-      return el('div', { class: 'row end' }, voir, el('span', { class: 'small muted' }, 'Créneau passé'));
-    }
+    if (!peutReserver) return salle.disponible ? el('span', { class: 'pill ok' }, 'Libre') : el('span', { class: 'pill muted' }, 'Occupée');
+    if (SC.date(debut).getTime() <= Date.now()) return 'Créneau passé';
     if (salle.disponible) {
-      return el('div', { class: 'row' }, voir,
-        el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => reserver(salle, debut, fin) }, 'Réserver'));
+      return el('button', { class: 'btn btn-soft btn-sm', type: 'button', 'aria-label': 'Réserver ' + salle.code, onclick: () => reserver(salle, debut, fin) }, 'Réserver');
     }
-    return el('div', { class: 'row' }, voir,
-      el('button', { class: 'btn btn-sm', type: 'button', onclick: () => alerter(salle, debut, fin) }, 'Me prévenir si elle se libère'));
+    return ['Occupée', el('button', { class: 'btn btn-sm', type: 'button', 'aria-label': 'M’alerter si ' + salle.code + ' se libère', onclick: e => alerter(salle, debut, fin, e.currentTarget) }, 'M’alerter')];
   }
 
   async function listeOccupation(salle, jourIso) {
-    const liste = el('ul', { class: 'occupation' }, el('li', { class: 'muted loading' }, 'Chargement'));
+    const liste = el('ul', { class: 'occupation' }, el('li', { class: 'muted' }, 'Chargement…'));
     try {
       const occ = await api('/api/salles/' + salle.id + '/occupation?jour=' + jourIso);
       liste.replaceChildren(...(occ.length ? occ.map(o => el('li', {},
@@ -189,6 +176,7 @@
       texte: SC.TYPES_SALLE[salle.type] + ' · ' + salle.capacite + ' places',
       contenu: await listeOccupation(salle, jourIso),
       bouton: 'Fermer',
+      info: true,
     });
   }
 
@@ -256,24 +244,18 @@
     }
   }
 
-  async function alerter(salle, debut, fin) {
+  async function alerter(salle, debut, fin, bouton) {
     const ok = await SC.dialogue({
       titre: 'Être prévenu si ' + salle.code + ' se libère',
       texte: 'Vous recevrez une notification si la salle devient libre ' + SC.creneau(debut, fin) + '.',
       bouton: 'Me prévenir',
       onConfirm: () => api('/api/salles/' + salle.id + '/alertes', { method: 'POST', body: { debut, fin } }),
     });
-    if (ok) SC.toast('Alerte enregistrée. Retrouvez-la dans Mes réservations.');
+    if (!ok) return;
+    SC.toast('Alerte enregistrée. Retrouvez-la dans Mes réservations.');
+    bouton.disabled = true;
+    SC.libelle(bouton, 'Alerte activée');
   }
-
-  function changerVue(mode) {
-    modeVue = mode;
-    if (btnGrille) btnGrille.setAttribute('aria-pressed', String(mode === 'grille'));
-    if (btnTableau) btnTableau.setAttribute('aria-pressed', String(mode === 'tableau'));
-    dessiner();
-  }
-  if (btnGrille) btnGrille.addEventListener('click', () => changerVue('grille'));
-  if (btnTableau) btnTableau.addEventListener('click', () => changerVue('tableau'));
 
   form.addEventListener('submit', e => { e.preventDefault(); rechercher(); });
   libresSeules.addEventListener('change', dessiner);

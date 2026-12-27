@@ -8,13 +8,26 @@
   // ---------------------------------------------------------------- onglets
   const onglets = [...document.querySelectorAll('.tab')];
   const charges = new Set();
+  const trait = el('span', { class: 'tabs-trait', 'aria-hidden': 'true' });
+  onglets[0].parentElement.append(trait);
+  /** Un seul trait pour tous les onglets : il glisse vers celui qu'on ouvre. */
+  function placerTrait() {
+    const t = onglets.find(o => o.getAttribute('aria-selected') === 'true');
+    if (!t) return;
+    trait.style.transform = 'translateX(' + t.offsetLeft + 'px) scaleX(' + t.offsetWidth + ')';
+    requestAnimationFrame(() => trait.classList.add('pret')); // pas de glissement au premier affichage
+  }
+  const largeurs = new ResizeObserver(placerTrait); // un compteur qui change élargit son onglet
+  onglets.forEach(t => largeurs.observe(t));
   function ouvrir(nom) {
     onglets.forEach(t => {
       const actif = t.dataset.tab === nom;
       t.setAttribute('aria-selected', String(actif));
       t.tabIndex = actif ? 0 : -1;
       $('#panel-' + t.dataset.tab).classList.toggle('hidden', !actif);
+      if (actif) t.parentElement.scrollLeft = t.offsetLeft - t.parentElement.offsetLeft - 16;
     });
+    placerTrait();
     try { history.replaceState(null, '', '#' + nom); } catch { /* sans importance */ }
     if (!charges.has(nom)) { charges.add(nom); CHARGEURS[nom](); }
   }
@@ -31,46 +44,30 @@
 
   // ---------------------------------------------------------------- demandes (RG5)
   const zoneDemandes = $('#demandes');
-  const statsAdmin = $('#stats-admin');
-  const adminStats = { demandesSalles: '…', demandesEquip: '…' };
 
-  function majStatsAdmin() {
-    if (!statsAdmin) return;
-    const I_WAIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-    const I_EQ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M12 16v4"/><path d="M8 20h8"/></svg>';
-    const I_ROOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/></svg>';
-    const I_CHART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>';
-    const card = (icon, cls, val, label, onClick) => el('button', {
-      type: 'button', class: 'stat-card',
-      style: 'text-align:left;cursor:pointer;font:inherit;width:100%',
-      onclick: onClick,
-    },
-      el('div', { class: 'stat-icon ' + cls }, SC.svgIcon(icon)),
-      el('div', { class: 'stat-meta' }, el('div', { class: 'stat-value' }, val), el('div', { class: 'stat-label' }, label)));
-    statsAdmin.replaceChildren(
-      card(I_WAIT, 'warn', adminStats.demandesSalles, 'Demandes salles en attente', () => ouvrir('demandes')),
-      card(I_EQ, 'purple', adminStats.demandesEquip, 'Demandes équipements en attente', () => ouvrir('equipements')),
-      card(I_ROOM, 'ok', 'Catalogue', 'Gérer salles & départements', () => ouvrir('salles')),
-      card(I_CHART, '', 'Stats', 'Ouvrir le tableau de bord', () => { location.href = 'tableau-de-bord.html'; }));
+  /** Compteur d'un onglet : mis en avant seulement s'il reste quelque chose à traiter. */
+  function compteur(id, n) {
+    const tag = $(id);
+    if (tag.textContent !== '…' && tag.textContent !== String(n)) SC.sursaut(tag);
+    tag.textContent = n;
+    tag.classList.toggle('a-traiter', n > 0);
   }
 
   async function chargerDemandes() {
     SC.etat(zoneDemandes, 'loading', 'Chargement des demandes…');
     try {
       const liste = await api('/api/reservations/en-attente');
-      $('#nb-demandes').textContent = liste.length;
-      adminStats.demandesSalles = liste.length;
-      majStatsAdmin();
+      compteur('#nb-demandes', liste.length);
       if (!liste.length) {
         SC.etat(zoneDemandes, 'empty', 'Aucune demande en attente.', 'Les nouvelles demandes des étudiants apparaissent ici et dans vos notifications.');
         return;
       }
       const concurrentes = r => liste.filter(o => o.id !== r.id && o.salleId === r.salleId && o.debut < r.fin && o.fin > r.debut);
-      zoneDemandes.replaceChildren(el('ul', { class: 'resa-list' }, liste.map(r => {
+      SC.remplir(zoneDemandes, el('ul', { class: 'resa-list' }, liste.map(r => {
         const d = SC.date(r.debut);
         const passee = d.getTime() <= Date.now();
         const autres = concurrentes(r);
-        return el('li', { class: 'resa' },
+        return el('li', { class: 'resa', dataset: { cle: 'r' + r.id } },
           el('div', { class: 'date-block', 'aria-hidden': 'true' }, el('span', { class: 'd' }, d.getDate()), el('span', { class: 'm' }, SC.MOIS_COURT[d.getMonth()])),
           el('div', {},
             el('div', { class: 'title' }, r.salleCode + ' · ' + r.motif),
@@ -81,7 +78,7 @@
               + '. Valider cette demande refusera ' + (autres.length > 1 ? 'les autres' : "l'autre") + '.') : null),
           el('div', { class: 'resa-actions' },
             el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: () => refuser(r) }, 'Refuser'),
-            passee ? null : el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => valider(r) }, 'Valider')));
+            passee ? null : el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: e => valider(r, e.currentTarget) }, 'Valider')));
       })));
     } catch (e) {
       $('#nb-demandes').textContent = '!';
@@ -89,9 +86,9 @@
     }
   }
 
-  async function valider(r) {
+  async function valider(r, bouton) {
     try {
-      await api('/api/reservations/' + r.id + '/validation', { method: 'POST' });
+      await SC.occupe(bouton, () => api('/api/reservations/' + r.id + '/validation', { method: 'POST' }));
       SC.toast('Demande validée. ' + r.demandeurNom + ' est prévenu(e).');
       charges.delete('reservations');
     } catch (e) {
@@ -132,12 +129,12 @@
       const liste = await api('/api/reservations?' + params);
       if (!liste.length) { SC.etat(zoneResa, 'empty', 'Aucune réservation sur cette période.'); return; }
       const now = Date.now();
-      zoneResa.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
+      SC.remplir(zoneResa, SC.tableau(
         el('thead', {}, el('tr', {}, ['Créneau', 'Salle', 'Type', 'Demandeur', 'Motif', 'Statut', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, liste.map(r => {
           const modifiable = (r.statut === 'CONFIRMEE' || r.statut === 'EN_ATTENTE') && SC.date(r.fin).getTime() > now;
-          return el('tr', {},
-            el('td', {}, SC.creneau(r.debut, r.fin)),
+          return el('tr', { dataset: { cle: 'r' + r.id } },
+            el('td', { class: 'creneau' }, SC.creneau(r.debut, r.fin)),
             el('td', { class: 'code' }, r.salleCode),
             el('td', {}, SC.TYPES_RESA[r.type] + (r.groupe ? ' · ' + r.groupe : '')),
             el('td', {}, r.demandeurNom),
@@ -147,7 +144,7 @@
               el('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { if (await ActionsReservation.changerSalle(r)) { SC.toast('Salle modifiée.'); chargerReservations(); } } }, 'Changer de salle'),
               el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: async () => { if (await ActionsReservation.annuler(r, { parAdmin: true })) { SC.toast('Réservation annulée.'); chargerReservations(); } } }, 'Annuler'))
               : null));
-        })))));
+        }))));
     } catch (e) {
       SC.etat(zoneResa, 'error', 'Impossible de charger les réservations.', e.message);
     }
@@ -165,12 +162,12 @@
       const [deps, salles] = await Promise.all([api('/api/departements'), api('/api/salles')]);
       departements = deps;
       dessinerDepartements();
-      zoneSalles.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
+      SC.remplir(zoneSalles, SC.tableau(
         el('thead', {}, el('tr', {}, el('th', {}, 'Salle'), el('th', {}, 'Type'), el('th', {}, 'Département'), el('th', { class: 'num' }, 'Places'), el('th', {}))),
-        el('tbody', {}, salles.map(s => el('tr', {},
+        el('tbody', {}, salles.map(s => el('tr', { dataset: { cle: 's' + s.id } },
           el('td', { class: 'code' }, s.code), el('td', {}, SC.TYPES_SALLE[s.type]), el('td', {}, s.departementNom || '—'),
           el('td', { class: 'num' }, s.capacite),
-          el('td', { class: 'num' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => editerSalle(s) }, 'Modifier'))))))));
+          el('td', { class: 'num' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => editerSalle(s) }, 'Modifier')))))));
     } catch (e) {
       SC.etat(zoneSalles, 'error', 'Impossible de charger les salles.', e.message);
     }
@@ -178,7 +175,7 @@
 
   function dessinerDepartements() {
     if (!departements.length) { SC.etat(zoneDeps, 'empty', 'Aucun département.'); return; }
-    zoneDeps.replaceChildren(el('ul', { class: 'simple-list' }, departements.map(d => el('li', {},
+    SC.remplir(zoneDeps, el('ul', { class: 'simple-list' }, departements.map(d => el('li', { dataset: { cle: 'd' + d.id } },
       el('span', {}, d.nom),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => renommer(d) }, 'Renommer')))));
   }
@@ -252,17 +249,15 @@
     SC.etat(zoneDemandesEquip, 'loading', 'Chargement des demandes…');
     try {
       const liste = await api('/api/reservations-equipements/en-attente');
-      $('#nb-demandes-equip').textContent = liste.length;
-      adminStats.demandesEquip = liste.length;
-      majStatsAdmin();
+      compteur('#nb-demandes-equip', liste.length);
       if (!liste.length) {
         SC.etat(zoneDemandesEquip, 'empty', 'Aucune demande d’équipement en attente.', 'Les nouvelles demandes des étudiants apparaissent ici.');
         return;
       }
-      zoneDemandesEquip.replaceChildren(el('ul', { class: 'resa-list' }, liste.map(r => {
+      SC.remplir(zoneDemandesEquip, el('ul', { class: 'resa-list' }, liste.map(r => {
         const d = SC.date(r.debut);
         const passee = d.getTime() <= Date.now();
-        return el('li', { class: 'resa' },
+        return el('li', { class: 'resa', dataset: { cle: 'r' + r.id } },
           el('div', { class: 'date-block', 'aria-hidden': 'true' }, el('span', { class: 'd' }, d.getDate()), el('span', { class: 'm' }, SC.MOIS_COURT[d.getMonth()])),
           el('div', {},
             el('div', { class: 'title' }, r.quantite + ' × ' + r.equipementNom + ' (' + r.equipementCode + ') · ' + r.motif),
@@ -271,7 +266,7 @@
             passee ? el('div', { class: 'reason' }, 'Créneau passé : à refuser.') : null),
           el('div', { class: 'resa-actions' },
             el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: () => refuserEquipement(r) }, 'Refuser'),
-            passee ? null : el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => validerEquipement(r) }, 'Valider')));
+            passee ? null : el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: e => validerEquipement(r, e.currentTarget) }, 'Valider')));
       })));
     } catch (e) {
       $('#nb-demandes-equip').textContent = '!';
@@ -279,9 +274,9 @@
     }
   }
 
-  async function validerEquipement(r) {
+  async function validerEquipement(r, bouton) {
     try {
-      await api('/api/reservations-equipements/' + r.id + '/validation', { method: 'POST' });
+      await SC.occupe(bouton, () => api('/api/reservations-equipements/' + r.id + '/validation', { method: 'POST' }));
       SC.toast('Demande validée. ' + r.demandeurNom + ' est prévenu(e).');
     } catch (e) {
       SC.toast(e.message, 'error');
@@ -315,11 +310,11 @@
         SC.etat(zoneCatalogueEquip, 'empty', 'Aucun équipement enregistré.', 'Ajoutez un Data Show, des tables ou des bureaux.');
         return;
       }
-      zoneCatalogueEquip.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
+      SC.remplir(zoneCatalogueEquip, SC.tableau(
         el('thead', {}, el('tr', {},
           el('th', {}, 'Code'), el('th', {}, 'Équipement'), el('th', {}, 'Catégorie'),
           el('th', { class: 'num' }, 'Stock total'), el('th', {}, 'Statut'), el('th', {}))),
-        el('tbody', {}, liste.map(eq => el('tr', { class: eq.actif ? '' : 'is-busy' },
+        el('tbody', {}, liste.map(eq => el('tr', { class: eq.actif ? '' : 'is-busy', dataset: { cle: 'e' + eq.id } },
           el('td', { class: 'code' }, eq.code),
           el('td', {}, el('div', { class: 'code' }, eq.nom), eq.description ? el('div', { class: 'small muted' }, eq.description) : null),
           el('td', {}, SC.CATEGORIES_EQUIPEMENT[eq.categorie] || eq.categorieLibelle),
@@ -327,7 +322,7 @@
           el('td', {}, eq.actif ? el('span', { class: 'pill ok' }, 'Actif') : el('span', { class: 'pill muted' }, 'Désactivé')),
           el('td', { class: 'num' }, el('div', { class: 'row end' },
             el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => editerEquipement(eq) }, 'Modifier'),
-            el('button', { class: 'btn btn-sm' + (eq.actif ? ' btn-danger' : ''), type: 'button', onclick: () => basculerEquipementActif(eq) }, eq.actif ? 'Désactiver' : 'Réactiver')))))))));
+            el('button', { class: 'btn btn-sm' + (eq.actif ? ' btn-danger' : ''), type: 'button', onclick: () => basculerEquipementActif(eq) }, eq.actif ? 'Désactiver' : 'Réactiver'))))))));
     } catch (e) {
       SC.etat(zoneCatalogueEquip, 'error', 'Impossible de charger le catalogue.', e.message);
     }
@@ -387,19 +382,19 @@
       const liste = await api('/api/reservations-equipements?' + params);
       if (!liste.length) { SC.etat(zoneResasEquip, 'empty', 'Aucune réservation d’équipement sur cette période.'); return; }
       const now = Date.now();
-      zoneResasEquip.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
+      SC.remplir(zoneResasEquip, SC.tableau(
         el('thead', {}, el('tr', {}, ['Créneau', 'Équipement', 'Qté', 'Demandeur', 'Motif', 'Statut', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, liste.map(r => {
           const modifiable = (r.statut === 'CONFIRMEE' || r.statut === 'EN_ATTENTE') && SC.date(r.fin).getTime() > now;
-          return el('tr', {},
-            el('td', {}, SC.creneau(r.debut, r.fin)),
+          return el('tr', { dataset: { cle: 'r' + r.id } },
+            el('td', { class: 'creneau' }, SC.creneau(r.debut, r.fin)),
             el('td', {}, el('span', { class: 'code' }, r.equipementNom), ' ', el('span', { class: 'small muted' }, '(' + r.equipementCode + ')')),
             el('td', { class: 'num' }, r.quantite),
             el('td', {}, r.demandeurNom),
             el('td', {}, r.motif),
             el('td', {}, SC.pill(r.statut)),
             el('td', { class: 'num' }, modifiable ? el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: async () => { if (await ActionsEquipement.annuler(r, { parAdmin: true })) { SC.toast('Réservation annulée.'); chargerResasEquipementsAdmin(); chargerDemandesEquipements(); } } }, 'Annuler') : null));
-        })))));
+        }))));
     } catch (e) {
       SC.etat(zoneResasEquip, 'error', 'Impossible de charger les réservations d’équipements.', e.message);
     }
@@ -423,14 +418,14 @@
     SC.etat(zoneUsers, 'loading', 'Chargement…');
     try {
       const liste = await api('/api/utilisateurs');
-      zoneUsers.replaceChildren(el('div', { class: 'table-wrap' }, el('table', {},
+      SC.remplir(zoneUsers, SC.tableau(
         el('thead', {}, el('tr', {}, ['Nom', 'Rôle', 'Statut', ''].map(h => el('th', {}, h)))),
-        el('tbody', {}, liste.map(u => el('tr', {},
+        el('tbody', {}, liste.map(u => el('tr', { dataset: { cle: 'u' + u.id } },
           el('td', {}, el('div', { class: 'code' }, [u.prenom, u.nom].filter(Boolean).join(' ') || '—'), el('div', { class: 'small muted' }, u.email)),
           el('td', {}, SC.ROLES[u.role] + (u.groupe ? ' · ' + u.groupe : '')),
           el('td', {}, u.actif ? el('span', { class: 'pill ok' }, 'Actif') : el('span', { class: 'pill muted' }, 'Désactivé')),
           el('td', { class: 'num' }, u.id === user.id ? el('span', { class: 'small muted' }, 'Vous')
-            : el('button', { class: 'btn btn-sm' + (u.actif ? ' btn-danger' : ''), type: 'button', onclick: () => basculerActif(u) }, u.actif ? 'Désactiver' : 'Réactiver'))))))));
+            : el('button', { class: 'btn btn-sm' + (u.actif ? ' btn-danger' : ''), type: 'button', onclick: () => basculerActif(u) }, u.actif ? 'Désactiver' : 'Réactiver')))))));
     } catch (e) {
       SC.etat(zoneUsers, 'error', 'Impossible de charger les comptes.', e.message);
     }
@@ -452,20 +447,19 @@
   formUser.addEventListener('submit', async e => {
     e.preventDefault();
     const erreur = $('#u-erreur');
-    erreur.classList.add('hidden');
     const body = Object.fromEntries(new FormData(formUser).entries());
     if (body.role !== 'STUDENT') body.groupe = null;
     const manquant = ['prenom', 'nom', 'email', 'motDePasse'].find(k => !String(body[k] || '').trim());
-    if (manquant) { formUser[manquant].focus(); erreur.textContent = 'Tous les champs sont obligatoires.'; erreur.classList.remove('hidden'); return; }
+    if (manquant) { formUser[manquant].focus(); SC.signaler(erreur, 'Tous les champs sont obligatoires.'); return; }
     try {
-      await api('/api/utilisateurs', { method: 'POST', body });
+      await SC.occupe(formUser.querySelector('[type=submit]'), () => api('/api/utilisateurs', { method: 'POST', body }));
+      erreur.classList.add('hidden');
       formUser.reset();
       majGroupe();
       SC.toast('Compte créé.');
       chargerUtilisateurs();
     } catch (err) {
-      erreur.textContent = err.message;
-      erreur.classList.remove('hidden');
+      SC.signaler(erreur, err.message);
     }
   });
 

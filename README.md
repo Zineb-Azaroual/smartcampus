@@ -1,4 +1,6 @@
-# 🎓 SmartCampus
+<img src="docs/logo/smartcampus-logo.png" alt="SmartCampus" width="320">
+
+# SmartCampus
 
 > **Système intelligent de gestion des salles et des réservations universitaires.**
 > Projet logiciel et fil rouge DevOps mené dans un cadre universitaire (ENSA Khouribga — Université Sultan Moulay Slimane).
@@ -186,6 +188,7 @@ Toutes ces routes, sauf celles marquées « public », exigent `Authorization: B
 | GET | `/api/me` | tous | Identité, rôle et groupe de l'utilisateur connecté |
 | GET | `/api/salles?debut=&fin=&type=&departementId=&capaciteMin=` | tous | Salles filtrées ; `disponible` si un créneau est donné |
 | GET | `/api/salles/{id}/occupation?jour=` | tous | Créneaux réservés d'une salle sur un jour |
+| GET | `/api/salles/occupations?jour=` | tous | La même chose pour toutes les salles, en un appel |
 | POST / PUT | `/api/salles`, `/api/salles/{id}` | admin | Créer / modifier une salle (RG10 : un amphi n'a pas de département) |
 | GET / POST / PUT | `/api/departements`, `/api/departements/{id}` | admin pour écrire | Départements |
 | POST | `/api/reservations` | étudiant, professeur | Étudiant : EVENEMENT, EN_ATTENTE. Professeur : COURS (avec groupe) ou EVENEMENT, CONFIRMEE |

@@ -4,18 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration · SmartCampus</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="expect" href="#pret" blocking="render">
 </head>
 <body>
 <main>
   <div class="page-head">
     <div>
       <h1>Administration</h1>
-      <p class="muted">Demandes des étudiants, réservations, salles, équipements et comptes.</p>
     </div>
   </div>
-
-  <div class="stat-strip" id="stats-admin"></div>
 
   <div class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" id="tab-demandes" aria-controls="panel-demandes" data-tab="demandes">Demandes <span class="tag" id="nb-demandes">…</span></button>
@@ -26,7 +25,7 @@
   </div>
 
   <section id="panel-demandes" role="tabpanel" aria-labelledby="tab-demandes">
-    <div class="card" id="demandes"></div>
+    <div id="demandes"></div>
   </section>
 
   <section id="panel-reservations" role="tabpanel" aria-labelledby="tab-reservations" class="hidden">
@@ -44,20 +43,20 @@
       </div>
       <button class="btn btn-primary" type="submit">Afficher</button>
     </form>
-    <div class="card section" id="reservations"></div>
+    <div class="card" id="reservations"></div>
   </section>
 
   <section id="panel-salles" role="tabpanel" aria-labelledby="tab-salles" class="hidden">
     <div class="grid-2">
       <div>
         <div class="row"><h2>Salles</h2><span class="spacer"></span><button class="btn btn-primary btn-sm" type="button" id="nouvelle-salle">Ajouter une salle</button></div>
-        <div class="card section" id="salles"></div>
+        <div class="card" id="salles"></div>
       </div>
       <div>
-        <h2>Départements</h2>
-        <div class="card section">
+        <div class="row"><h2>Départements</h2><span class="spacer"></span></div>
+        <div class="card">
           <div id="departements"></div>
-          <form class="filters" id="form-dep">
+          <form class="inline-form" id="form-dep">
             <div class="field">
               <label for="nom-dep">Nouveau département</label>
               <input id="nom-dep" maxlength="100" required>
@@ -70,23 +69,23 @@
   </section>
 
   <section id="panel-equipements" role="tabpanel" aria-labelledby="tab-equipements" class="hidden">
-    <div class="section" style="margin-top:0">
-      <h2>Demandes d’équipements en attente</h2>
-      <div class="card section" id="demandes-equip"></div>
+    <div>
+      <h2>Demandes en attente</h2>
+      <div id="demandes-equip"></div>
     </div>
 
     <div class="section">
       <div class="row">
-        <h2>Catalogue des équipements</h2>
+        <h2>Catalogue</h2>
         <span class="spacer"></span>
-        <button class="btn btn-primary btn-sm" type="button" id="nouvel-equipement">Ajouter un équipement</button>
+        <button class="btn btn-sm" type="button" id="nouvel-equipement">Ajouter un équipement</button>
       </div>
-      <div class="card section" id="catalogue-equip"></div>
+      <div class="card" id="catalogue-equip"></div>
     </div>
 
     <div class="section">
-      <h2>Toutes les réservations d’équipements</h2>
-      <form class="filters section" id="filtre-resa-equip">
+      <h2>Toutes les réservations</h2>
+      <form class="filters" id="filtre-resa-equip">
         <div class="field"><label for="eq-du">Du</label><input id="eq-du" type="date" required></div>
         <div class="field"><label for="eq-au">Au</label><input id="eq-au" type="date" required></div>
         <div class="field"><label for="eq-statut">Statut</label>
@@ -100,7 +99,7 @@
         </div>
         <button class="btn btn-primary" type="submit">Afficher</button>
       </form>
-      <div class="card section" id="resas-equip-admin"></div>
+      <div class="card" id="resas-equip-admin"></div>
     </div>
   </section>
 
@@ -132,9 +131,10 @@
     </div>
   </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
 <script src="js/app.js"></script>
 <script src="js/reservations.js"></script>
 <script src="js/admin.js"></script>
+<i id="pret" hidden></i>
 </body>
 </html>

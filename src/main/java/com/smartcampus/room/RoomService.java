@@ -137,12 +137,17 @@ public class RoomService {
     @Transactional(readOnly = true)
     public List<OccupationDto> occupation(Long salleId, LocalDate jour) {
         Salle s = trouver(salleId);
+        return occupations(jour).getOrDefault(s.getId(), List.of());
+    }
+
+    /** Même chose pour toutes les salles, en une seule requête : clé = identifiant de la salle. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<OccupationDto>> occupations(LocalDate jour) {
         LocalDateTime debut = jour.atStartOfDay();
         return reservations.findSurPeriode(debut, debut.plusDays(1),
                         EnumSet.of(StatutReservation.CONFIRMEE, StatutReservation.EN_ATTENTE)).stream()
-                .filter(r -> r.getSalle().getId().equals(s.getId()))
-                .map(RoomService::occupation)
-                .toList();
+                .collect(Collectors.groupingBy(r -> r.getSalle().getId(),
+                        Collectors.mapping(RoomService::occupation, Collectors.toList())));
     }
 
     private static OccupationDto occupation(Reservation r) {

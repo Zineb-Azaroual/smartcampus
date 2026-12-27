@@ -17,12 +17,14 @@
     });
   }
 
-  function afficher(texte, kind) {
-    message.textContent = texte;
-    message.className = 'alert ' + (kind === 'info' ? 'alert-info' : 'alert-error');
+  function afficher(texte, kind = 'error') {
+    message.classList.remove('alert-info', 'alert-error');
+    message.classList.add('alert-' + kind);
+    SC.signaler(message, texte);
   }
 
   function accueil(user) {
+    SC.setUtilisateur(user); // la page suivante s'affiche sans attendre
     location.replace(user.role === 'ADMIN' ? 'admin.html' : 'salles.html');
   }
 
@@ -52,28 +54,26 @@
       (email ? form.password : form.email).focus();
       return;
     }
-    bouton.disabled = true;
-    bouton.textContent = 'Connexion…';
     try {
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ email, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        afficher(data.error || 'Connexion impossible (' + res.status + ').');
-        form.password.select();
-        return;
-      }
-      SC.setToken(data.token);
-      const me = await SC.api('/api/me');
-      accueil(me);
+      await SC.occupe(bouton, () => connecter(email, password));
     } catch {
       afficher('Serveur injoignable. Vérifiez votre connexion puis réessayez.');
-    } finally {
-      bouton.disabled = false;
-      bouton.textContent = 'Se connecter';
     }
   });
+
+  async function connecter(email, password) {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      afficher(data.error || 'Connexion impossible (' + res.status + ').');
+      form.password.select();
+      return;
+    }
+    SC.setToken(data.token);
+    accueil(await SC.api('/api/me'));
+  }
 })();
