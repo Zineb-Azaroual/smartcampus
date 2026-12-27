@@ -11,6 +11,17 @@ target/
 ### VS Code ###
 .vscode/
 
+
 ### OS ###
 .DS_Store
 Thumbs.db
+
+**/.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+
