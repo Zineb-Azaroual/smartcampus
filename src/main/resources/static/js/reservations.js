@@ -97,6 +97,24 @@ const ActionsEquipement = (() => {
   const historique = $('#historique');
   const alertes = $('#alertes');
   const resasEquipements = $('#resas-equipements');
+  const statsZone = $('#stats-mes-resas');
+  const compteurs = { salles: 0, equipements: 0, alertes: 0, historique: 0 };
+
+  function majStats() {
+    if (!statsZone) return;
+    const card = (icon, cls, val, label) => el('div', { class: 'stat-card' },
+      el('div', { class: 'stat-icon ' + cls }, SC.svgIcon(icon)),
+      el('div', { class: 'stat-meta' }, el('div', { class: 'stat-value' }, val), el('div', { class: 'stat-label' }, label)));
+    const I_ROOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/></svg>';
+    const I_EQ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M12 16v4"/><path d="M8 20h8"/></svg>';
+    const I_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+    const I_HIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    statsZone.replaceChildren(
+      card(I_ROOM, 'ok', compteurs.salles, 'Salles à venir'),
+      card(I_EQ, 'purple', compteurs.equipements, 'Équipements actifs'),
+      card(I_BELL, 'warn', compteurs.alertes, 'Alertes actives'),
+      card(I_HIST, 'muted', compteurs.historique, 'Dans l’historique'));
+  }
 
   function ligne(r, active) {
     const d = SC.date(r.debut);
@@ -122,6 +140,9 @@ const ActionsEquipement = (() => {
       const futures = liste.filter(r => SC.date(r.fin).getTime() > now && (r.statut === 'EN_ATTENTE' || r.statut === 'CONFIRMEE'))
         .sort((a, b) => a.debut.localeCompare(b.debut));
       const passees = liste.filter(r => !futures.includes(r)).slice(0, 30);
+      compteurs.salles = futures.length;
+      compteurs.historique = passees.length;
+      majStats();
       if (futures.length) aVenir.replaceChildren(el('ul', { class: 'resa-list' }, futures.map(r => ligne(r, true))));
       else SC.etat(aVenir, 'empty', 'Aucune réservation à venir.', 'Réservez une salle depuis la page Réserver une salle.');
       if (passees.length) historique.replaceChildren(el('ul', { class: 'resa-list' }, passees.map(r => ligne(r, false))));
@@ -136,6 +157,8 @@ const ActionsEquipement = (() => {
     SC.etat(alertes, 'loading', 'Chargement…');
     try {
       const liste = await api('/api/alertes/mes');
+      compteurs.alertes = liste.length;
+      majStats();
       if (!liste.length) {
         SC.etat(alertes, 'empty', 'Aucune alerte active.', 'Sur une salle occupée, choisissez « Me prévenir si elle se libère ».');
         return;
@@ -157,6 +180,9 @@ const ActionsEquipement = (() => {
     SC.etat(resasEquipements, 'loading', 'Chargement…');
     try {
       const liste = await api('/api/reservations-equipements/mes');
+      const nowStats = Date.now();
+      compteurs.equipements = liste.filter(r => SC.date(r.fin).getTime() > nowStats && (r.statut === 'EN_ATTENTE' || r.statut === 'CONFIRMEE')).length;
+      majStats();
       if (!liste.length) {
         SC.etat(resasEquipements, 'empty', 'Aucune réservation d’équipement.', 'Réservez un Data Show, des tables ou des bureaux depuis la page Équipements.');
         return;

@@ -31,11 +31,36 @@
 
   // ---------------------------------------------------------------- demandes (RG5)
   const zoneDemandes = $('#demandes');
+  const statsAdmin = $('#stats-admin');
+  const adminStats = { demandesSalles: '…', demandesEquip: '…' };
+
+  function majStatsAdmin() {
+    if (!statsAdmin) return;
+    const I_WAIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    const I_EQ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M12 16v4"/><path d="M8 20h8"/></svg>';
+    const I_ROOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/></svg>';
+    const I_CHART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>';
+    const card = (icon, cls, val, label, onClick) => el('button', {
+      type: 'button', class: 'stat-card',
+      style: 'text-align:left;cursor:pointer;font:inherit;width:100%',
+      onclick: onClick,
+    },
+      el('div', { class: 'stat-icon ' + cls }, SC.svgIcon(icon)),
+      el('div', { class: 'stat-meta' }, el('div', { class: 'stat-value' }, val), el('div', { class: 'stat-label' }, label)));
+    statsAdmin.replaceChildren(
+      card(I_WAIT, 'warn', adminStats.demandesSalles, 'Demandes salles en attente', () => ouvrir('demandes')),
+      card(I_EQ, 'purple', adminStats.demandesEquip, 'Demandes équipements en attente', () => ouvrir('equipements')),
+      card(I_ROOM, 'ok', 'Catalogue', 'Gérer salles & départements', () => ouvrir('salles')),
+      card(I_CHART, '', 'Stats', 'Ouvrir le tableau de bord', () => { location.href = 'tableau-de-bord.html'; }));
+  }
+
   async function chargerDemandes() {
     SC.etat(zoneDemandes, 'loading', 'Chargement des demandes…');
     try {
       const liste = await api('/api/reservations/en-attente');
       $('#nb-demandes').textContent = liste.length;
+      adminStats.demandesSalles = liste.length;
+      majStatsAdmin();
       if (!liste.length) {
         SC.etat(zoneDemandes, 'empty', 'Aucune demande en attente.', 'Les nouvelles demandes des étudiants apparaissent ici et dans vos notifications.');
         return;
@@ -228,6 +253,8 @@
     try {
       const liste = await api('/api/reservations-equipements/en-attente');
       $('#nb-demandes-equip').textContent = liste.length;
+      adminStats.demandesEquip = liste.length;
+      majStatsAdmin();
       if (!liste.length) {
         SC.etat(zoneDemandesEquip, 'empty', 'Aucune demande d’équipement en attente.', 'Les nouvelles demandes des étudiants apparaissent ici.');
         return;
