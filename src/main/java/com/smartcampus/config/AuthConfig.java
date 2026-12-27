@@ -30,6 +30,5 @@ public class AuthConfig {
         return new LoginService(userRepository, passwordHasher);
     }
 
-    // Le compte de démonstration (SC_DEMO_EMAIL / SC_DEMO_PASSWORD) est maintenant créé
-    // par com.smartcampus.demo.DemoDataLoader, avec les autres comptes et les salles.
+    // Le premier compte administrateur est créé par InitialisationCampus (SC_ADMIN_EMAIL / SC_ADMIN_PASSWORD).
 }

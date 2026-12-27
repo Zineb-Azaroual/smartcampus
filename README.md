@@ -31,7 +31,7 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
   - Endpoint de healthcheck pour les orchestrateurs et sondes Docker.
 - **Persistance Relationnelle & Initialisation** :
   - Persistance des utilisateurs sous **PostgreSQL 17** via **Spring Data JPA** (`UserEntity`, `SpringDataUserRepository`, `JpaUserRepositoryAdapter`).
-  - Initialisation automatique d'un compte de démonstration au démarrage (`CommandLineRunner`).
+  - Création du premier compte administrateur et de l'inventaire des salles au premier démarrage (`InitialisationCampus`).
 - **Tests d'Intégration & Unitaires** :
   - Suite de tests automatisés validant les scénarios d'authentification et de sécurité via **MockMvc** et **JUnit 5**.
 
@@ -100,7 +100,7 @@ smartcampus/
     │   │   │   ├── UserRepository.java       # Interface repository domaine
     │   │   │   └── InMemoryUserRepository.java
     │   │   ├── config/
-    │   │   │   └── AuthConfig.java           # Déclaration des Beans Spring & init démo
+    │   │   │   └── AuthConfig.java           # Déclaration des Beans Spring
     │   │   ├── controller/                   # Couche Contrôleurs REST
     │   │   │   ├── AuthController.java       # Endpoints /api/login, /api/me, /api/logout
     │   │   │   └── HealthController.java     # Endpoint /api/health
@@ -130,28 +130,19 @@ Les paramètres de l'application sont centralisés dans `src/main/resources/appl
 | **Serveur Spring Boot** | `http://localhost` | **`8081`** | `8081` | — |
 | **PostgreSQL** | `localhost` | **`5433`** | `5432` | Base: `smartcampus`<br>User: `smartcampus`<br>Pass: `smartcampus_dev` |
 
-### Données de démonstration
-Au premier démarrage sur une base vide (`smartcampus.demo-data=true`, désactivable avec `SC_DEMO_DATA=false`), l'application crée :
-les 4 départements et les 16 salles de la conception, l'emploi du temps de 9 groupes sur 10 semaines (6 semaines passées, 4 à venir),
-des événements, quelques demandes en attente, et une réservation qui commence 35 minutes après le démarrage (son rappel part environ 5 minutes après).
+### Premier démarrage
+Sur une base vide, l'application crée seulement :
+- le compte administrateur `admin@smartcampus.ma` (variable `SC_ADMIN_EMAIL`). Son mot de passe vient de `SC_ADMIN_PASSWORD` ; s'il n'est pas fourni, il est généré et affiché une seule fois dans les logs (`docker compose logs app`) ;
+- les 4 départements et les 16 salles de la conception (désactivable avec `SC_INVENTAIRE_SALLES=false`), modifiables dans Administration.
 
-Tous les comptes ont le mot de passe `Campus2026!` (configurable via `SC_DEMO_PASSWORD`) :
-
-| Rôle | E-mail | Remarque |
-| :--- | :--- | :--- |
-| Administrateur | `admin@smartcampus.ma` | Valide les demandes, tableau de bord |
-| Professeur | `prof.bennani@smartcampus.ma` | Aussi : `prof.idrissi`, `prof.amrani`, `prof.alaoui`, `prof.berrada`, `prof.sebti`, `prof.ouazzani`, `prof.elmansouri` |
-| Étudiant | `etudiant@smartcampus.ma` | Groupe INFO-2 (e-mail configurable via `SC_DEMO_EMAIL`) |
-| Étudiant | `etudiant2@smartcampus.ma`, `etudiant3@…`, `etudiant4@…` | Groupes INFO-2, RESEAUX-1, ELEC-1 |
-
-> **Attention :** ces comptes sont réservés à la démonstration. En production : `SC_DEMO_DATA=false`.
+Les comptes des professeurs et des étudiants sont créés par l'administrateur (Administration → Utilisateurs). Il n'y a aucune réservation fictive : le tableau de bord se remplit avec l'usage.
 
 ### Lancer sans Docker (base H2 en mémoire)
 ```bash
 mvn clean package
 java -jar target/smartcampus-1.0.jar --spring.profiles.active=h2
 ```
-Puis ouvrir `http://localhost:8081`. Les données sont recréées à chaque démarrage.
+Puis ouvrir `http://localhost:8081`. La base est vidée à chaque démarrage.
 
 ---
 

@@ -11,10 +11,15 @@
   <div class="page-head">
     <div>
       <h1>Mes réservations</h1>
-      <p class="muted">Vos réservations et demandes. Vous pouvez annuler ou changer de salle tant qu'elles ne sont pas terminées.</p>
+      <p class="muted">Vos salles, équipements scolaires et alertes. Annulez ou changez de salle tant que la réservation n’est pas terminée.</p>
     </div>
-    <a class="btn btn-primary" href="salles.html">Nouvelle réservation</a>
+    <div class="row">
+      <a class="btn" href="equipements.html">Réserver un équipement</a>
+      <a class="btn btn-primary" href="salles.html">Réserver une salle</a>
+    </div>
   </div>
+
+  <div class="stat-strip" id="stats-mes-resas"></div>
 
   <section class="section">
     <h2>À venir</h2>
@@ -24,6 +29,15 @@
   <section class="section">
     <h2>Alertes de disponibilité</h2>
     <div class="card" id="alertes"></div>
+  </section>
+
+  <section class="section" id="equipements">
+    <div class="row">
+      <h2>Équipements réservés</h2>
+      <span class="spacer"></span>
+      <a class="btn btn-sm" href="equipements.html">Réserver un équipement</a>
+    </div>
+    <div class="card" id="resas-equipements"></div>
   </section>
 
   <section class="section">

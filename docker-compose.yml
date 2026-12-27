@@ -1,5 +1,27 @@
 
 services:
+  postgres:
+    image: postgres:17
+    container_name: smartcampus-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: smartcampus
+      POSTGRES_USER: smartcampus
+      POSTGRES_PASSWORD: smartcampus_dev
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartcampus -d smartcampus"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   ai-service:
     build:
       context: ./ai-service
@@ -35,23 +57,31 @@ services:
       retries: 5
       start_period: 15s
 
+  # Application Spring Boot (image construite depuis le Dockerfile)
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-
+    build: .
     image: smartcampus:latest
+    container_name: smartcampus-app
     restart: unless-stopped
 
     depends_on:
+      postgres:
+        condition: service_healthy
       ai-service:
         condition: service_healthy
 
     environment:
-      TZ: Africa/Casablanca
+      SC_DB_URL: jdbc:postgresql://postgres:5432/smartcampus
+      SC_DB_USER: smartcampus
+      SC_DB_PASSWORD: smartcampus_dev
+      SC_ADMIN_EMAIL: ${SC_ADMIN_EMAIL:-admin@smartcampus.ma}
+      SC_ADMIN_PASSWORD: ${SC_ADMIN_PASSWORD:-}
       SC_AI_SERVICE_URL: http://ai-service:8000
       SC_AI_CONNECT_TIMEOUT_MS: ${SC_AI_CONNECT_TIMEOUT_MS:-3000}
       SC_AI_READ_TIMEOUT_MS: ${SC_AI_READ_TIMEOUT_MS:-70000}
 
     ports:
       - "8081:8081"
+
+volumes:
+  postgres_data:

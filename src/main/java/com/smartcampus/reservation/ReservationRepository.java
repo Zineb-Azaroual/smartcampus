@@ -32,6 +32,16 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
                                      @Param("fin") LocalDateTime fin,
                                      @Param("statuts") Collection<StatutReservation> statuts);
 
+    @Query("""
+            select r from Reservation r
+            where r.demandeur.id = :demandeurId and r.statut in :statuts
+              and r.debut < :fin and r.fin > :debut
+            order by r.debut""")
+    List<Reservation> findDuDemandeurSurPeriode(@Param("demandeurId") Long demandeurId,
+                                                @Param("debut") LocalDateTime debut,
+                                                @Param("fin") LocalDateTime fin,
+                                                @Param("statuts") Collection<StatutReservation> statuts);
+
     List<Reservation> findByDemandeurIdOrderByDebutDesc(Long demandeurId);
 
     List<Reservation> findByStatutOrderByDebutAsc(StatutReservation statut);

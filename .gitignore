@@ -1,20 +1,21 @@
-# Java / Maven
 target/
 *.class
 !.mvn/wrapper/maven-wrapper.jar
 
-# IDEs
+### IntelliJ IDEA ###
 .idea/
 *.iws
 *.iml
 *.ipr
+
+### VS Code ###
 .vscode/
 
-# OS
+
+### OS ###
 .DS_Store
 Thumbs.db
 
-# Terraform
 **/.terraform/
 *.tfstate
 *.tfstate.*
@@ -24,7 +25,7 @@ tfplan*
 *.tfvars.json
 crash.log
 
-# Python
+# Python (service IA)
 __pycache__/
 *.pyc
 .pytest_cache/

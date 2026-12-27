@@ -130,17 +130,6 @@ public class Reservation {
         this.salle = nouvelle;
     }
 
-    /** Réservé au jeu de données de démonstration (DemoDataLoader) : historique déjà traité. */
-    public void forcerStatut(StatutReservation statut, UserEntity traitePar, String raison) {
-        this.statut = statut;
-        this.traitePar = traitePar;
-        if (statut == StatutReservation.REFUSEE) {
-            this.raisonRefus = raison;
-        } else if (statut == StatutReservation.ANNULEE) {
-            this.raisonAnnulation = raison;
-        }
-    }
-
     public void marquerRappelEnvoye() {
         this.rappelEnvoye = true;
     }

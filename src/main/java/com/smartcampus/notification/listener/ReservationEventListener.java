@@ -1,6 +1,10 @@
 package com.smartcampus.notification.listener;
 
 import com.smartcampus.notification.domain.NotificationType;
+import com.smartcampus.notification.event.EquipmentReservationCancelledEvent;
+import com.smartcampus.notification.event.EquipmentReservationConfirmedEvent;
+import com.smartcampus.notification.event.EquipmentReservationRefusedEvent;
+import com.smartcampus.notification.event.EquipmentReservationRequestedEvent;
 import com.smartcampus.notification.event.ReservationCancelledEvent;
 import com.smartcampus.notification.event.ReservationConfirmedEvent;
 import com.smartcampus.notification.event.ReservationRefusedEvent;
@@ -77,6 +81,34 @@ public class ReservationEventListener {
         String msg = String.format("Rappel : votre réservation en salle %s commence bientôt (%s).",
                 event.roomName(), event.slot());
         send(event.userId(), event.reservationId(), NotificationType.RAPPEL_RESERVATION, msg);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onEquipmentRequested(EquipmentReservationRequestedEvent event) {
+        String msg = String.format("Nouvelle demande d'équipement de %s : %d × %s (%s). À valider ou refuser.",
+                event.requesterName(), event.quantity(), event.equipmentName(), event.slot());
+        send(event.adminUserId(), event.reservationId(), NotificationType.NOUVELLE_DEMANDE_EQUIPEMENT, msg);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onEquipmentConfirmed(EquipmentReservationConfirmedEvent event) {
+        String msg = String.format("Votre réservation de %d × %s (%s) est confirmée.",
+                event.quantity(), event.equipmentName(), event.slot());
+        send(event.userId(), event.reservationId(), NotificationType.CONFIRMATION_EQUIPEMENT, msg);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onEquipmentRefused(EquipmentReservationRefusedEvent event) {
+        String msg = String.format("Votre demande de %d × %s (%s) a été refusée. Raison : %s",
+                event.quantity(), event.equipmentName(), event.slot(), event.reason());
+        send(event.userId(), event.reservationId(), NotificationType.REFUS_EQUIPEMENT, msg);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onEquipmentCancelled(EquipmentReservationCancelledEvent event) {
+        String msg = String.format("Votre réservation de %d × %s (%s) a été annulée. Raison : %s",
+                event.quantity(), event.equipmentName(), event.slot(), event.reason());
+        send(event.userId(), event.reservationId(), NotificationType.ANNULATION_EQUIPEMENT, msg);
     }
 
     private void send(Long userId, Long reservationId, NotificationType type, String message) {

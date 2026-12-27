@@ -115,6 +115,13 @@ const SC = (() => {
     ANNULEE: { label: 'Annulée', cls: 'muted' },
   };
   const TYPES_SALLE = { SALLE_COURS: 'Salle de cours', SALLE_INFO: 'Salle informatique', AMPHI: 'Amphi' };
+  const CATEGORIES_EQUIPEMENT = {
+    AUDIOVISUEL: 'Audiovisuel',
+    MOBILIER: 'Mobilier',
+    INFORMATIQUE: 'Informatique',
+    LABORATOIRE: 'Laboratoire',
+    AUTRE: 'Autre',
+  };
   const TYPES_RESA = { COURS: 'Cours', EVENEMENT: 'Événement' };
   const ROLES = { STUDENT: 'Étudiant', PROFESSOR: 'Professeur', ADMIN: 'Administrateur' };
 
@@ -179,6 +186,7 @@ const SC = (() => {
   const PAGES = [
     { href: 'salles.html', label: 'Réserver une salle', roles: ['STUDENT', 'PROFESSOR'] },
     { href: 'salles.html', label: 'Salles', roles: ['ADMIN'] },
+    { href: 'equipements.html', label: 'Équipements', roles: ['STUDENT', 'PROFESSOR', 'ADMIN'] },
     { href: 'reservations.html', label: 'Mes réservations', roles: ['STUDENT', 'PROFESSOR'] },
     { href: 'emploi-du-temps.html', label: 'Emploi du temps', roles: ['STUDENT', 'PROFESSOR', 'ADMIN'] },
     { href: 'admin.html', label: 'Administration', roles: ['ADMIN'] },
@@ -186,6 +194,22 @@ const SC = (() => {
   ];
 
   const ICON_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+  const ICON_BRAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>';
+  const ICON_LOGOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+
+  /** Crée un nœud à partir d'un SVG statique interne (jamais de données utilisateur). */
+  function svgIcon(markup) {
+    const t = document.createElement('template');
+    t.innerHTML = markup;
+    return t.content.firstElementChild;
+  }
+
+  function initiales(nom, role) {
+    const parts = String(nom || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return role === 'ADMIN' ? 'AD' : 'SC';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
 
   /**
    * À appeler en premier sur chaque page connectée. Vérifie le jeton, dessine l'en-tête,
@@ -219,15 +243,24 @@ const SC = (() => {
     cloche.innerHTML = ICON_BELL; // icône statique, aucune donnée
     const badge = el('span', { class: 'badge-count hidden', 'aria-hidden': 'true' });
     cloche.append(badge);
-    const nom = [user.prenom, user.nom].filter(Boolean).join(' ') || user.email;
+    const nom = user.role === 'ADMIN' ? '' : ([user.prenom, user.nom].filter(Boolean).join(' ') || user.email);
+    const brandMark = el('span', { class: 'brand-mark' }, svgIcon(ICON_BRAND));
+    const logoutBtn = el('button', { class: 'btn-logout', type: 'button', onclick: deconnexion, 'aria-label': 'Déconnexion' },
+      svgIcon(ICON_LOGOUT), el('span', {}, 'Déconnexion'));
     const header = el('header', { class: 'topbar' },
       el('div', { class: 'topbar-inner' },
-        el('a', { class: 'brand', href: user.role === 'ADMIN' ? 'admin.html' : 'salles.html' }, 'SmartCampus ', el('span', {}, 'ENSA Khouribga')),
+        el('a', { class: 'brand', href: user.role === 'ADMIN' ? 'admin.html' : 'salles.html' },
+          brandMark,
+          el('span', { class: 'brand-text' }, el('strong', {}, 'SmartCampus'), el('span', {}, 'ENSA Khouribga'))),
         nav,
         el('div', { class: 'user-zone' },
           cloche,
-          el('div', { class: 'user-chip' }, el('strong', {}, nom), el('span', {}, ROLES[user.role] + (user.groupe ? ' · ' + user.groupe : ''))),
-          el('button', { class: 'btn-logout', type: 'button', onclick: deconnexion }, 'Déconnexion'))));
+          el('div', { class: 'user-profile' },
+            el('div', { class: 'user-avatar', 'aria-hidden': 'true' }, initiales(nom, user.role)),
+            el('div', { class: 'user-chip' },
+              nom ? el('strong', {}, nom) : el('strong', {}, ROLES[user.role]),
+              nom ? el('span', {}, ROLES[user.role] + (user.groupe ? ' · ' + user.groupe : '')) : el('span', {}, 'ENSA Khouribga'))),
+          logoutBtn)));
     document.body.prepend(header);
     notifications.attacher(cloche, badge, header);
   }
@@ -347,5 +380,5 @@ const SC = (() => {
     };
   })();
 
-  return { api, ApiError, token, setToken, el, $, etat, toast, dialogue, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, TYPES_RESA, ROLES, MOIS_COURT };
+  return { api, ApiError, token, setToken, el, $, svgIcon, etat, toast, dialogue, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, CATEGORIES_EQUIPEMENT, TYPES_RESA, ROLES, MOIS_COURT };
 })();

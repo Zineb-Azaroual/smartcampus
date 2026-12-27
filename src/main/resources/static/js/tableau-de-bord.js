@@ -47,13 +47,13 @@
 
   // ---------------------------------------------------------------- rendu
   function tuile(label, valeur, sous) {
-    return el('div', { class: 'card kpi' }, el('div', { class: 'label' }, label), el('div', { class: 'value' }, valeur), sous ? el('div', { class: 'sub' }, sous) : null);
+    return el('div', { class: 'kpi' }, el('div', { class: 'label' }, label), el('div', { class: 'value' }, valeur), sous ? el('div', { class: 'sub' }, sous) : null);
   }
 
   function topSalles(d) {
-    const carte = el('div', { class: 'card chart-card' }, el('h2', {}, 'Salles les plus utilisées'),
+    const carte = el('div', { class: 'chart-card' }, el('h2', {}, 'Salles les plus utilisées'),
       el('p', { class: 'desc' }, 'Heures confirmées et taux d’occupation, 10 premières salles.'));
-    if (!d.topSalles.length) { carte.append(el('div', { class: 'state' }, 'Aucune heure confirmée sur la période.')); return carte; }
+    if (!d.topSalles.length) { carte.append(el('p', { class: 'muted small' }, 'Aucune heure confirmée sur la période.')); return carte; }
     const max = Math.max(...d.topSalles.map(s => s.taux), 0.01);
     carte.append(el('div', { class: 'hbars' }, d.topSalles.map(s => {
       const fill = el('div', { class: 'fill' });
@@ -73,7 +73,7 @@
 
   function carteChaleur(d) {
     const h = d.heatmap;
-    const carte = el('div', { class: 'card chart-card' }, el('h2', {}, 'Périodes de forte occupation'),
+    const carte = el('div', { class: 'chart-card' }, el('h2', {}, 'Périodes de forte occupation'),
       el('p', { class: 'desc' }, 'Part des salles occupées, par jour de semaine et par heure.'));
     const table = el('table', { class: 'heat' },
       el('thead', {}, el('tr', {}, el('th'), h.heures.map(x => el('th', { scope: 'col' }, x.replace(':00', 'h'))))),
@@ -127,7 +127,7 @@
       bascule.textContent = ouvert ? 'Voir le graphique' : 'Voir en tableau';
       bascule.setAttribute('aria-expanded', String(ouvert));
     });
-    return el('div', { class: 'card chart-card' },
+    return el('div', { class: 'chart-card' },
       el('div', { class: 'row' }, el('h2', {}, 'Réservations par jour'), el('span', { class: 'spacer' }), bascule),
       el('p', { class: 'desc' }, 'Par jour de début et par statut.'),
       vue, tableau,
@@ -135,10 +135,10 @@
   }
 
   function sousUtilisees(d) {
-    const carte = el('div', { class: 'card chart-card' }, el('h2', {}, 'Salles rarement utilisées'),
+    const carte = el('div', { class: 'chart-card' }, el('h2', {}, 'Salles rarement utilisées'),
       el('p', { class: 'desc' }, 'Taux d’occupation inférieur à ' + pct(d.seuilSousUtilisation) + '.'));
-    if (!d.sousUtilisees.length) { carte.append(el('div', { class: 'state' }, 'Aucune salle sous le seuil.')); return carte; }
-    carte.append(el('ul', { class: 'simple-list' }, d.sousUtilisees.map(s => el('li', {},
+    if (!d.sousUtilisees.length) { carte.append(el('p', { class: 'muted small' }, 'Aucune salle sous le seuil.')); return carte; }
+    carte.append(el('ul', { class: 'simple-list card' }, d.sousUtilisees.map(s => el('li', {},
       el('span', {}, el('strong', {}, s.code), ' ', el('span', { class: 'muted small' }, SC.TYPES_SALLE[s.type] + (s.departement ? ' · ' + s.departement : ''))),
       el('span', { class: 'muted' }, nb(s.heures) + ' h · ' + pct(s.taux))))));
     return carte;

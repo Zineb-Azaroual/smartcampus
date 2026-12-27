@@ -38,12 +38,16 @@ public final class RoomDtos {
 
     /** disponible : null si aucun créneau n'a été demandé. */
     public record SalleDto(Long id, String code, TypeSalle type, int capacite, Long departementId,
-                           String departementNom, Boolean disponible) {
+                           String departementNom, Boolean disponible, Integer demandesEnAttente) {
 
-        public static SalleDto of(Salle s, Boolean disponible) {
+        public static SalleDto of(Salle s) {
+            return of(s, null, null);
+        }
+
+        public static SalleDto of(Salle s, Boolean disponible, Integer demandesEnAttente) {
             Departement d = s.getDepartement();
             return new SalleDto(s.getId(), s.getCode(), s.getType(), s.getCapacite(),
-                    d == null ? null : d.getId(), d == null ? null : d.getNom(), disponible);
+                    d == null ? null : d.getId(), d == null ? null : d.getNom(), disponible, demandesEnAttente);
         }
     }
 
