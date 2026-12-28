@@ -6,3 +6,6 @@ target/
 *.md
 Jenkinsfile
 docker-compose.yml
+.env
+ai-service/
+smartcampus_backup.sql
