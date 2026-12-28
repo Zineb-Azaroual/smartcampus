@@ -47,11 +47,11 @@
 
   // ---------------------------------------------------------------- rendu
   function tuile(label, valeur, sous) {
-    return el('div', { class: 'kpi' }, el('div', { class: 'label' }, label), el('div', { class: 'value' }, valeur), sous ? el('div', { class: 'sub' }, sous) : null);
+    return el('div', {}, el('dt', {}, label), el('dd', { class: 'value' }, valeur), sous ? el('dd', { class: 'sub' }, sous) : null);
   }
 
   function topSalles(d) {
-    const carte = el('div', { class: 'chart-card' }, el('h2', {}, 'Salles les plus utilisées'),
+    const carte = el('div', { class: 'chart' }, el('h2', {}, 'Salles les plus utilisées'),
       el('p', { class: 'desc' }, 'Heures confirmées et taux d’occupation, 10 premières salles.'));
     if (!d.topSalles.length) { carte.append(el('p', { class: 'muted small' }, 'Aucune heure confirmée sur la période.')); return carte; }
     const max = Math.max(...d.topSalles.map(s => s.taux), 0.01);
@@ -59,7 +59,7 @@
       const fill = el('div', { class: 'fill' });
       fill.style.width = (s.taux / max * 100) + '%';
       const ligne = el('div', { class: 'hbar', tabindex: 0 },
-        el('span', { class: 'code' }, s.code), el('div', { class: 'track' }, fill),
+        el('span', { class: 'code' }, s.code), el('div', {}, fill),
         el('span', { class: 'val' }, nb(s.heures) + ' h · ' + pct(s.taux)));
       survol(ligne, s.code + ' (' + (s.departement || 'espace commun') + ') : ' + nb(s.heures) + ' h confirmées, ' + pct(s.taux) + ' d’occupation');
       return ligne;
@@ -68,12 +68,12 @@
   }
 
   // Rampe séquentielle bleue (clair → foncé) pour la carte de chaleur
-  const RAMPE = ['#f3f6fb', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+  const RAMPE = ['#f1f4f8', '#d3e5f5', '#a9cbea', '#7aaedb', '#4a8fc9', '#1f73b8', '#0f5897', '#0a3d6d'];
   function couleur(v) { return RAMPE[Math.min(RAMPE.length - 1, Math.round(v * (RAMPE.length - 1)))]; }
 
   function carteChaleur(d) {
     const h = d.heatmap;
-    const carte = el('div', { class: 'chart-card' }, el('h2', {}, 'Périodes de forte occupation'),
+    const carte = el('div', { class: 'chart' }, el('h2', {}, 'Périodes de forte occupation'),
       el('p', { class: 'desc' }, 'Part des salles occupées, par jour de semaine et par heure.'));
     const table = el('table', { class: 'heat' },
       el('thead', {}, el('tr', {}, el('th'), h.heures.map(x => el('th', { scope: 'col' }, x.replace(':00', 'h'))))),
@@ -81,7 +81,7 @@
         h.taux[i].map((v, j) => {
           const td = el('td', { tabindex: 0 }, v >= 0.005 ? Math.round(v * 100) : '');
           td.style.background = couleur(v);
-          td.style.color = v > 0.55 ? '#fff' : 'var(--text)';
+          td.style.color = v > 0.5 ? '#fff' : 'var(--ink)';
           survol(td, jour + ' ' + h.heures[j] + ' : ' + pct(v) + ' des salles occupées');
           return td;
         })))));
@@ -92,9 +92,9 @@
   }
 
   const SERIES = [
-    { cle: 'confirmees', label: 'Confirmées', couleur: 'var(--series-1)' },
-    { cle: 'enAttente', label: 'En attente', couleur: 'var(--series-2)' },
-    { cle: 'refuseesAnnulees', label: 'Refusées ou annulées', couleur: 'var(--series-3)' },
+    { cle: 'confirmees', label: 'Confirmées', couleur: 'var(--serie-1)' },
+    { cle: 'enAttente', label: 'En attente', couleur: 'var(--serie-2)' },
+    { cle: 'refuseesAnnulees', label: 'Refusées ou annulées', couleur: 'var(--serie-3)' },
   ];
 
   function parJour(d) {
@@ -124,10 +124,10 @@
     bascule.addEventListener('click', () => {
       const ouvert = tableau.classList.toggle('hidden') === false;
       vue.classList.toggle('hidden', ouvert);
-      bascule.textContent = ouvert ? 'Voir le graphique' : 'Voir en tableau';
+      SC.libelle(bascule, ouvert ? 'Voir le graphique' : 'Voir en tableau');
       bascule.setAttribute('aria-expanded', String(ouvert));
     });
-    return el('div', { class: 'chart-card' },
+    return el('div', { class: 'chart' },
       el('div', { class: 'row' }, el('h2', {}, 'Réservations par jour'), el('span', { class: 'spacer' }), bascule),
       el('p', { class: 'desc' }, 'Par jour de début et par statut.'),
       vue, tableau,
@@ -135,12 +135,20 @@
   }
 
   function sousUtilisees(d) {
-    const carte = el('div', { class: 'chart-card' }, el('h2', {}, 'Salles rarement utilisées'),
+    const carte = el('div', { class: 'chart' }, el('h2', {}, 'Salles rarement utilisées'),
       el('p', { class: 'desc' }, 'Taux d’occupation inférieur à ' + pct(d.seuilSousUtilisation) + '.'));
     if (!d.sousUtilisees.length) { carte.append(el('p', { class: 'muted small' }, 'Aucune salle sous le seuil.')); return carte; }
-    carte.append(el('ul', { class: 'simple-list card' }, d.sousUtilisees.map(s => el('li', {},
-      el('span', {}, el('strong', {}, s.code), ' ', el('span', { class: 'muted small' }, SC.TYPES_SALLE[s.type] + (s.departement ? ' · ' + s.departement : ''))),
-      el('span', { class: 'muted' }, nb(s.heures) + ' h · ' + pct(s.taux))))));
+    const VISIBLES = 8;
+    const liste = el('ul', { class: 'simple-list nu' }, d.sousUtilisees.map((s, i) => el('li', { class: i < VISIBLES ? '' : 'hidden' },
+      el('span', {}, el('strong', {}, s.code), ' ', el('span', { class: 'muted small' }, s.departement || SC.TYPES_SALLE[s.type])),
+      el('span', { class: 'muted small' }, nb(s.heures) + ' h · ' + pct(s.taux)))));
+    carte.append(liste);
+    const reste = d.sousUtilisees.length - VISIBLES;
+    if (reste > 0) {
+      const plus = el('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, 'Voir les ' + reste + ' autres');
+      plus.addEventListener('click', () => { liste.querySelectorAll('.hidden').forEach(li => li.classList.replace('hidden', 'entre')); plus.remove(); });
+      carte.append(plus);
+    }
     return carte;
   }
 
@@ -157,15 +165,15 @@
         SC.etat(contenu, 'empty', 'Aucune réservation sur cette période.', 'Élargissez la période ou retirez un filtre.');
         return;
       }
-      contenu.replaceChildren(
-        el('div', { class: 'kpis' },
-          tuile('Réservations', nb(c.total), 'commençant sur la période'),
-          tuile('Confirmées', nb(c.confirmees), c.enAttente ? nb(c.enAttente) + ' en attente' : null),
-          tuile('Refusées ou annulées', nb(c.refusees + c.annulees), nb(c.refusees) + ' refusées · ' + nb(c.annulees) + ' annulées'),
-          tuile('Occupation moyenne', pct(c.tauxMoyen), nb(c.heuresConfirmees) + ' h confirmées')),
+      SC.remplir(contenu, [
+        el('dl', { class: 'figures' },
+          tuile('Occupation moyenne', pct(c.tauxMoyen), nb(c.heuresConfirmees) + ' h confirmées'),
+          tuile('Réservations', nb(c.total), 'sur la période'),
+          tuile('Confirmées', nb(c.confirmees), nb(c.enAttente) + ' en attente'),
+          tuile('Refusées ou annulées', nb(c.refusees + c.annulees), nb(c.refusees) + ' refusée(s), ' + nb(c.annulees) + ' annulée(s)')),
         el('div', { class: 'grid-2 section' }, topSalles(d), sousUtilisees(d)),
         el('div', { class: 'section' }, carteChaleur(d)),
-        el('div', { class: 'section' }, parJour(d)));
+        el('div', { class: 'section' }, parJour(d))]);
     } catch (e) {
       SC.etat(contenu, 'error', 'Impossible de calculer les indicateurs.', e.message);
     }

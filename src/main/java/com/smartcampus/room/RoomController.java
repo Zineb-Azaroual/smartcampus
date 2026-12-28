@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 public class RoomController {
@@ -78,5 +79,12 @@ public class RoomController {
     public List<OccupationDto> occupation(@PathVariable Long id,
                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate jour) {
         return service.occupation(id, jour);
+    }
+
+    /** Occupation de toutes les salles pour un jour, par identifiant de salle (salles sans créneau absentes). */
+    @GetMapping("/api/salles/occupations")
+    public Map<Long, List<OccupationDto>> occupations(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate jour) {
+        return service.occupations(jour);
     }
 }

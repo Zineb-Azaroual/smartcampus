@@ -76,6 +76,10 @@ public class UserEntity {
         return groupe;
     }
 
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public void setActive(boolean active) {
         this.active = active;
     }

@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tableau de bord · SmartCampus</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="expect" href="#pret" blocking="render">
 </head>
 <body>
 <main>
@@ -13,6 +15,7 @@
       <h1>Tableau de bord</h1>
       <p class="muted" id="definition">Occupation des salles calculée sur les réservations confirmées.</p>
     </div>
+    <button class="btn" type="button" id="export">Exporter en CSV</button>
   </div>
 
   <form class="filters" id="filtres">
@@ -28,19 +31,15 @@
       </select>
     </div>
     <button class="btn btn-primary" type="submit">Appliquer</button>
-    <span class="spacer"></span>
-    <button class="btn" type="button" id="export">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Exporter en CSV
-    </button>
   </form>
 
   <div id="contenu" class="section"></div>
 </main>
 <div class="tooltip hidden" id="tooltip" role="tooltip"></div>
-<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
 <script src="js/app.js"></script>
 <script src="js/chatbot.js"></script>
 <script src="js/tableau-de-bord.js"></script>
+<i id="pret" hidden></i>
 </body>
 </html>

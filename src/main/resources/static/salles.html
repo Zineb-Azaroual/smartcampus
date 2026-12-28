@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Salles · SmartCampus</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="expect" href="#pret" blocking="render">
 </head>
 <body>
 <main>
   <div class="page-head">
     <div>
       <h1 id="titre">Réserver une salle</h1>
-      <p class="muted" id="sous-titre">Choisissez un créneau pour voir les salles libres.</p>
+      <p class="muted" id="sous-titre">Choisissez un créneau : chaque ligne montre la journée d’une salle.</p>
     </div>
   </div>
 
@@ -42,36 +44,26 @@
       <select id="departement"><option value="">Tous</option></select>
     </div>
     <div class="field">
-      <label for="capacite">Places min.</label>
-      <input id="capacite" type="number" min="1" inputmode="numeric" size="6">
+      <label for="capacite">Places minimum</label>
+      <input id="capacite" type="number" min="1" inputmode="numeric" placeholder="Toutes">
     </div>
     <button class="btn btn-primary" type="submit">Voir les salles</button>
   </form>
 
-  <div class="stat-strip" id="stats-salles"></div>
 
   <section class="section">
     <div class="row">
       <h2 id="resume">Salles</h2>
       <span class="spacer"></span>
       <label class="toggle-check"><input type="checkbox" id="libres-seules"> Libres seulement</label>
-      <div class="view-switch" role="group" aria-label="Mode d'affichage">
-        <button type="button" id="vue-grille" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          Grille
-        </button>
-        <button type="button" id="vue-tableau" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-          Tableau
-        </button>
-      </div>
     </div>
-    <div class="card" id="resultats"></div>
+    <div id="resultats"></div>
   </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
 <script src="js/app.js"></script>
 <script src="js/chatbot.js"></script>
 <script src="js/salles.js"></script>
+<i id="pret" hidden></i>
 </body>
 </html>

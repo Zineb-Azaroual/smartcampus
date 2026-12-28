@@ -30,4 +30,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+### Secrets locaux (mot de passe SMTP...) ###
 .env

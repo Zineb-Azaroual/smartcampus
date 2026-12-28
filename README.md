@@ -1,4 +1,6 @@
-# 🎓 SmartCampus
+<img src="docs/logo/smartcampus-logo.png" alt="SmartCampus" width="320">
+
+# SmartCampus
 
 > **Système intelligent de gestion des salles et des réservations universitaires.**
 > Projet logiciel et fil rouge DevOps mené dans un cadre universitaire (ENSA Khouribga — Université Sultan Moulay Slimane).
@@ -54,7 +56,7 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
 - **Notifications Intelligentes** :
   - Alertes automatisées par e-mail / in-app (confirmations, rappels de cours, modifications de salle ou annulations d'urgence).
 - **Chatbot Intelligent d'Assistance Campus** :
-  - Backend FastAPI/Gemini et passerelle Spring Boot authentifiée implémentés (voir section Chatbot IA). L'interface web de chat et l'enrichissement avec les données SmartCampus (RAG) restent à faire.
+  - Backend FastAPI/Gemini, passerelle Spring Boot authentifiée, interface web flottante et accès en temps réel aux données SmartCampus (cours, salles, équipements, réservations, emploi du temps) implémentés (voir section Chatbot IA). L'enrichissement avec une base vectorielle/RAG reste à faire.
 - **Tableau de Bord Décisionnel & Statistiques** :
   - Métriques d'occupation des espaces, taux d'utilisation par département et indicateurs d'aide à la décision.
 
@@ -82,7 +84,7 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
 smartcampus/
 ├── ai-service/                 # Microservice IA FastAPI (chatbot Gemini, historique en mémoire)
 ├── Dockerfile                  # Image de l'application (build Maven + JRE 21)
-├── docker-compose.yml          # PostgreSQL 17 + service IA interne + application
+├── docker-compose.yml          # PostgreSQL 17 + Mailpit + service IA interne + application
 ├── Jenkinsfile                 # Pipeline CI/CD (Checkout, Build, Test, Archive)
 ├── pom.xml                     # Dépendances Maven (Spring Boot, JPA, Postgres)
 ├── README.md                   # Documentation du projet
@@ -137,6 +139,21 @@ Sur une base vide, l'application crée seulement :
 
 Les comptes des professeurs et des étudiants sont créés par l'administrateur (Administration → Utilisateurs). Il n'y a aucune réservation fictive : le tableau de bord se remplit avec l'usage.
 
+### E-mails (mot de passe oublié)
+**Par défaut : Mailpit**, un faux serveur SMTP local et gratuit, lancé avec `docker compose up`. Aucun e-mail ne sort du PC : tous les messages se lisent sur `http://localhost:8025`. Avec l'application lancée hors Docker : `docker compose up -d mailpit`.
+
+**Envoyer de vrais e-mails avec Gmail** (sans nom de domaine) : activer la validation en deux étapes du compte Google, créer un « mot de passe d'application », puis créer un fichier `.env` à la racine (ignoré par Git, à ne jamais partager) :
+```
+SC_SMTP_HOST=smtp.gmail.com
+SC_SMTP_PORT=587
+SC_SMTP_USER=adresse@gmail.com
+SC_SMTP_PASSWORD=mot-de-passe-d-application
+SC_SMTP_AUTH=true
+SC_SMTP_TLS=true
+SC_MAIL_FROM=adresse@gmail.com
+```
+Puis `docker compose up -d`. Le compte SmartCampus testé doit avoir une vraie adresse e-mail. Pour ouvrir le lien depuis un autre appareil du même réseau, ajouter `SC_BASE_URL=http://<adresse IP du PC>:8081`.
+
 ### Lancer sans Docker (base H2 en mémoire)
 ```bash
 mvn clean package
@@ -163,13 +180,17 @@ La cloche de l'en-tête affiche les notifications et les reçoit en temps réel 
 
 ## 📡 API ajoutée (SC-20)
 
-Toutes ces routes exigent `Authorization: Bearer <jeton>`. L'utilisateur est toujours lu depuis le jeton. Erreurs : `{"error": "message en français"}`.
+Toutes ces routes, sauf celles marquées « public », exigent `Authorization: Bearer <jeton>`. L'utilisateur est toujours lu depuis le jeton. Erreurs : `{"error": "message en français"}`.
 
 | Méthode | Route | Rôle | Description |
 | :--- | :--- | :--- | :--- |
+| POST | `/api/mot-de-passe/oubli` | public | `{"email"}` : envoie un lien valable 30 min. Même réponse (204) que le compte existe ou non |
+| POST | `/api/mot-de-passe/reinitialisation` | public | `{"jeton", "nouveau"}` : usage unique, ferme toutes les sessions |
+| POST | `/api/mot-de-passe/changement` | tous | `{"actuel", "nouveau"}` : ferme les autres sessions |
 | GET | `/api/me` | tous | Identité, rôle et groupe de l'utilisateur connecté |
 | GET | `/api/salles?debut=&fin=&type=&departementId=&capaciteMin=` | tous | Salles filtrées ; `disponible` si un créneau est donné |
 | GET | `/api/salles/{id}/occupation?jour=` | tous | Créneaux réservés d'une salle sur un jour |
+| GET | `/api/salles/occupations?jour=` | tous | La même chose pour toutes les salles, en un appel |
 | POST / PUT | `/api/salles`, `/api/salles/{id}` | admin | Créer / modifier une salle (RG10 : un amphi n'a pas de département) |
 | GET / POST / PUT | `/api/departements`, `/api/departements/{id}` | admin pour écrire | Départements |
 | POST | `/api/reservations` | étudiant, professeur | Étudiant : EVENEMENT, EN_ATTENTE. Professeur : COURS (avec groupe) ou EVENEMENT, CONFIRMEE |
@@ -215,7 +236,7 @@ Configuration et démarrage :
 - Délais recommandés : timeout fournisseur `AI_SERVICE_LLM_TIMEOUT_SECONDS=60`, timeout de lecture Spring `SC_AI_READ_TIMEOUT_MS=70000`, timeout de connexion `SC_AI_CONNECT_TIMEOUT_MS=3000`. Le timeout de lecture Spring doit rester supérieur au timeout du fournisseur.
 - Les tests du service IA utilisent des faux clients et ne font aucun appel réseau réel : `.venv/bin/pytest` depuis `ai-service/`. Côté Spring, les tests du gateway mockent le client IA.
 
-Limites actuelles : l'historique et la propriété des conversations sont conservés en mémoire (perdus au redémarrage), le prompt système ne contient pas encore les données SmartCampus, et il n'existe pas encore d'interface web de chat.
+Limites actuelles : l'historique et la propriété des conversations sont conservés en mémoire (perdus au redémarrage) ; l'accès aux données du campus est déterministe et limité aux intentions prises en charge, sans base vectorielle/RAG.
 
 ---
 
@@ -231,7 +252,7 @@ Assurez-vous d'avoir installé sur votre machine :
 
 ### 2. Démarrage avec Docker Compose
 
-**Tout lancer (PostgreSQL + service IA + application)** à la racine du projet, après avoir fourni `AI_SERVICE_GEMINI_API_KEY` (environnement ou `.env` racine non commité) :
+**Tout lancer (PostgreSQL + Mailpit + service IA + application)** à la racine du projet, après avoir fourni `AI_SERVICE_GEMINI_API_KEY` (environnement ou `.env` racine non commité) :
 
 ```bash
 docker compose up -d --build

@@ -4,90 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connexion · SmartCampus</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="expect" href="#pret" blocking="render">
 </head>
 <body>
 <div class="login-page">
-  <aside class="login-hero" aria-label="Présentation de SmartCampus">
-    <div class="brand">
-      <span class="brand-mark">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>
-      </span>
-      <span class="brand-text"><strong>SmartCampus</strong><span>ENSA Khouribga</span></span>
-    </div>
-
-    <div class="login-hero-copy">
-      <div class="login-badge">Plateforme universitaire intelligente</div>
-      <h2>Votre campus, réservé en quelques secondes.</h2>
-      <p class="lead">Trouvez une salle libre, réservez vos équipements scolaires et suivez votre emploi du temps avec des notifications en temps réel.</p>
-
-      <div class="login-features">
-        <div class="login-feature">
-          <span class="login-feature-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9v.01M15 9v.01M9 13v.01M15 13v.01"/></svg>
-          </span>
-          <div>
-            <strong>Salles &amp; Amphithéâtres</strong>
-            <span>Disponibilité en direct, zéro double réservation.</span>
-          </div>
-        </div>
-        <div class="login-feature">
-          <span class="login-feature-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M12 16v4"/><path d="M8 20h8"/></svg>
-          </span>
-          <div>
-            <strong>Équipements scolaires</strong>
-            <span>Data Show, tables, bureaux et stock calculé sur le créneau.</span>
-          </div>
-        </div>
-        <div class="login-feature">
-          <span class="login-feature-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-          </span>
-          <div>
-            <strong>Emploi du temps &amp; Alertes</strong>
-            <span>Rappels et validations instantanés par notification.</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="login-hero-foot">Université Sultan Moulay Slimane · ENSA Khouribga · Projet SmartCampus</div>
-  </aside>
-
   <div class="login-panel">
+    <a class="brand" href="index.html"><img src="img/logo.svg" alt=""> SmartCampus</a>
     <main class="login-main">
       <h1>Connexion</h1>
-      <p class="muted">Accédez à votre espace étudiant, enseignant ou administrateur.</p>
+      <p class="muted">Salles, équipements et emploi du temps de l’ENSA Khouribga.</p>
       <form id="login" novalidate>
         <div id="message" class="alert hidden" role="alert"></div>
         <div class="field">
           <label for="email">E-mail institutionnel</label>
-          <div class="input-icon-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-            <input id="email" name="email" type="email" autocomplete="username" placeholder="nom@smartcampus.ma" required>
-          </div>
+          <input id="email" name="email" type="email" autocomplete="username" placeholder="nom@usms.ac.ma" required>
         </div>
         <div class="field">
           <label for="password">Mot de passe</label>
-          <div class="input-icon-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <input id="password" name="password" type="password" class="has-toggle" autocomplete="current-password" placeholder="Votre mot de passe" required>
+          <div class="pwd">
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
             <button type="button" class="pwd-toggle" id="toggle-pwd" aria-label="Afficher le mot de passe" title="Afficher / masquer">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
         </div>
+        <a class="login-link" href="mot-de-passe.html">Mot de passe oublié ?</a>
         <button class="btn btn-primary login-submit" type="submit" id="submit">Se connecter</button>
-        <div class="login-note">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-          <span>Après trois essais incorrects, le compte est bloqué 15 minutes. Compte oublié ou bloqué : adressez-vous à l’administration.</span>
-        </div>
+        <p class="login-note">Après trois essais incorrects, le compte est bloqué 15 minutes. Un nouveau mot de passe demandé par e-mail le débloque.</p>
       </form>
     </main>
   </div>
+  <div class="login-art"><img src="img/plan.svg" alt=""></div>
 </div>
 <script src="js/app.js"></script>
 <script src="js/login.js"></script>
+<i id="pret" hidden></i>
 </body>
 </html>

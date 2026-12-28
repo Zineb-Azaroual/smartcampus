@@ -64,24 +64,47 @@ public class LoginService {
         }
 
         String key = normalize(email);
+        Optional<LoginResult> refus = verifier(key, password);
+        if (refus.isPresent()) {
+            return refus.get();
+        }
+        String token = newToken();
+        sessions.put(token, key);
+        return LoginResult.success(token);
+    }
+
+    /** Vide si le mot de passe est bon ; sinon le refus. Chaque erreur compte pour le verrouillage (SC-13). */
+    public Optional<LoginResult> verifier(String email, String password) {
+        String key = normalize(email);
         if (isLocked(key)) {
-            return LoginResult.failure(LoginResult.Status.ACCOUNT_LOCKED, MSG_LOCKED);
+            return Optional.of(LoginResult.failure(LoginResult.Status.ACCOUNT_LOCKED, MSG_LOCKED));
         }
 
         Optional<User> user = users.findByEmail(key);
         // Meme message pour un e-mail inconnu ou un mauvais mot de passe :
         // on ne revele pas quels comptes existent.
         if (user.isEmpty() || !hasher.matches(password, user.get().passwordHash())) {
-            return registerFailure(key);
+            return Optional.of(registerFailure(key));
         }
         if (!user.get().active()) {
-            return LoginResult.failure(LoginResult.Status.ACCOUNT_DISABLED, MSG_DISABLED);
+            return Optional.of(LoginResult.failure(LoginResult.Status.ACCOUNT_DISABLED, MSG_DISABLED));
         }
 
         failures.remove(key);
-        String token = newToken();
-        sessions.put(token, key);
-        return LoginResult.success(token);
+        return Optional.empty();
+    }
+
+    /** SC-22 : après un changement de mot de passe, ferme les sessions (sauf jetonAGarder, qui peut être null). */
+    public void fermerSessions(String email, String jetonAGarder) {
+        String key = normalize(email);
+        sessions.entrySet().removeIf(s -> s.getValue().equals(key) && !s.getKey().equals(jetonAGarder));
+    }
+
+    /** SC-22 : lève le verrouillage quand l'utilisateur a prouvé son identité par e-mail. */
+    public void deverrouiller(String email) {
+        String key = normalize(email);
+        failures.remove(key);
+        lockedUntil.remove(key);
     }
 
     public boolean logout(String token) {
