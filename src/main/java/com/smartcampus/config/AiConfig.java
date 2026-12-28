@@ -1,10 +1,12 @@
 package com.smartcampus.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcampus.ai.AiServiceClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
@@ -16,7 +18,8 @@ public class AiConfig {
     public AiServiceClient aiServiceClient(
             @Value("${smartcampus.ai.base-url}") String baseUrl,
             @Value("${smartcampus.ai.connect-timeout-ms}") int connectTimeoutMs,
-            @Value("${smartcampus.ai.read-timeout-ms}") int readTimeoutMs) {
+            @Value("${smartcampus.ai.read-timeout-ms}") int readTimeoutMs,
+            ObjectMapper objectMapper) {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalStateException("smartcampus.ai.base-url must be configured.");
         }
@@ -31,6 +34,10 @@ public class AiConfig {
         RestClient restClient = RestClient.builder()
                 .baseUrl(stripTrailingSlash(baseUrl.trim()))
                 .requestFactory(requestFactory)
+                .messageConverters(converters -> {
+                    converters.removeIf(MappingJackson2HttpMessageConverter.class::isInstance);
+                    converters.add(new MappingJackson2HttpMessageConverter(objectMapper));
+                })
                 .build();
         return new AiServiceClient(restClient);
     }

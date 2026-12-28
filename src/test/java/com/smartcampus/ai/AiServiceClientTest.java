@@ -1,19 +1,37 @@
 package com.smartcampus.ai;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcampus.ai.AiContextDtos.ChatContext;
+import com.smartcampus.ai.AiContextDtos.NextCourseData;
+import com.smartcampus.ai.AiContextDtos.RoomAvailabilityData;
+import com.smartcampus.ai.AiContextDtos.RoomSummary;
 import com.smartcampus.ai.AiDtos.ChatResponse;
 import com.smartcampus.ai.AiDtos.ConversationResponse;
 import com.smartcampus.common.ApiException;
+import com.smartcampus.config.AiConfig;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.io.OutputStream;
 import java.net.ConnectException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -76,6 +94,158 @@ class AiServiceClientTest {
         ChatResponse response = client.chat("Nouveau", null);
 
         assertThat(response.conversationId()).isEqualTo(conversationId);
+        server.verify();
+    }
+
+    @Test
+    void chatForwardsContextRequestWithoutDirectReply() {
+        UUID conversationId = UUID.randomUUID();
+        LocalDateTime generatedAt = LocalDateTime.of(2026, 3, 10, 9, 0);
+        ChatContext context = new ChatContext(
+                "ROOM_AVAILABILITY",
+                generatedAt,
+                new RoomAvailabilityData(
+                        LocalDateTime.of(2026, 3, 11, 10, 0),
+                        LocalDateTime.of(2026, 3, 11, 12, 0),
+                        "SALLE_COURS",
+                        "Électrique",
+                        40,
+                        List.of(new RoomSummary("A1", "SALLE_COURS", 40, "Électrique", true))));
+        server.expect(requestTo(BASE_URL + "/api/v1/chat"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.message").value("Salles libres"))
+                .andExpect(jsonPath("$.conversation_id").value(conversationId.toString()))
+                .andExpect(jsonPath("$.context.intent").value("ROOM_AVAILABILITY"))
+                .andExpect(jsonPath("$.context.generated_at")
+                        .value(org.hamcrest.Matchers.notNullValue()))
+                .andExpect(jsonPath("$.context.data.salles[0].code").value("A1"))
+                .andExpect(jsonPath("$.direct_reply").doesNotExist())
+                .andRespond(withSuccess("""
+                        {"reply":"La salle A1 est libre.","model":"gemini-helium","conversation_id":"%s"}
+                        """.formatted(conversationId), MediaType.APPLICATION_JSON));
+
+        ChatResponse response = client.chat("Salles libres", conversationId, context, null);
+
+        assertThat(response.reply()).isEqualTo("La salle A1 est libre.");
+        server.verify();
+    }
+
+    @Test
+    void chatSerializesNextCourseDateTimeFieldsAsIsoStrings() throws Exception {
+        UUID conversationId = UUID.randomUUID();
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        HttpServer httpServer = HttpServer.create(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        httpServer.createContext("/api/v1/chat", exchange -> {
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8));
+            byte[] response = """
+                    {"reply":"Votre prochain cours est en A1.","model":"gemini-helium","conversation_id":"%s"}
+                    """.formatted(conversationId).getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(response);
+            }
+        });
+        httpServer.start();
+        try {
+            new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(
+                            JacksonAutoConfiguration.class, AiConfig.class))
+                    .withPropertyValues(
+                            "smartcampus.ai.base-url=http://127.0.0.1:"
+                                    + httpServer.getAddress().getPort(),
+                            "smartcampus.ai.connect-timeout-ms=2000",
+                            "smartcampus.ai.read-timeout-ms=2000")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        AiServiceClient productionClient = context.getBean(AiServiceClient.class);
+                        ChatContext chatContext = new ChatContext(
+                                "NEXT_COURSE",
+                                LocalDateTime.of(2026, 3, 10, 9, 0),
+                                new NextCourseData(
+                                        "A1",
+                                        LocalDateTime.of(2026, 3, 11, 10, 0),
+                                        LocalDateTime.of(2026, 3, 11, 12, 0),
+                                        "COURS",
+                                        "CONFIRMEE",
+                                        "INFO-2"));
+
+                        ChatResponse response = productionClient.chat(
+                                "Quel est mon prochain cours ?",
+                                conversationId,
+                                chatContext,
+                                null);
+
+                        assertThat(response.reply())
+                                .isEqualTo("Votre prochain cours est en A1.");
+                    });
+        } finally {
+            httpServer.stop(0);
+        }
+
+        JsonNode payload = new ObjectMapper().readTree(requestBody.get());
+        assertThat(payload.at("/context/generated_at").isTextual()).isTrue();
+        assertThat(payload.at("/context/generated_at").asText())
+                .isEqualTo("2026-03-10T09:00:00");
+        assertThat(payload.at("/context/data/debut").isTextual()).isTrue();
+        assertThat(payload.at("/context/data/debut").asText())
+                .isEqualTo("2026-03-11T10:00:00");
+        assertThat(payload.at("/context/data/fin").isTextual()).isTrue();
+        assertThat(payload.at("/context/data/fin").asText())
+                .isEqualTo("2026-03-11T12:00:00");
+        assertThat(payload.has("direct_reply")).isFalse();
+    }
+
+    @Test
+    void chatForwardsDirectReplyWithoutContext() {
+        UUID conversationId = UUID.randomUUID();
+        server.expect(requestTo(BASE_URL + "/api/v1/chat"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.message").value("Quelles salles ?"))
+                .andExpect(jsonPath("$.conversation_id").value(conversationId.toString()))
+                .andExpect(jsonPath("$.direct_reply").value("Précisez la date et les heures."))
+                .andExpect(jsonPath("$.context").doesNotExist())
+                .andRespond(withSuccess("""
+                        {"reply":"Précisez la date et les heures.","model":"gemini-helium","conversation_id":"%s"}
+                        """.formatted(conversationId), MediaType.APPLICATION_JSON));
+
+        ChatResponse response = client.chat(
+                "Quelles salles ?", conversationId, null, "Précisez la date et les heures.");
+
+        assertThat(response.reply()).isEqualTo("Précisez la date et les heures.");
+        assertThat(response.conversationId()).isEqualTo(conversationId);
+        server.verify();
+    }
+
+    @Test
+    void chatRejectsBothContextAndDirectReplyBeforeCallingService() {
+        ChatContext context = new ChatContext(
+                "MY_RESERVATIONS",
+                LocalDateTime.of(2026, 3, 10, 9, 0),
+                new AiContextDtos.MyReservationsData(List.of(), List.of()));
+
+        assertThatThrownBy(() -> client.chat("Bonjour", null, context, "Réponse directe"))
+                .isInstanceOf(IllegalArgumentException.class);
+        server.verify();
+    }
+
+    @Test
+    void chatWithoutContextOrDirectReplyStillUsesLegacyRequestShape() {
+        UUID conversationId = UUID.randomUUID();
+        server.expect(requestTo(BASE_URL + "/api/v1/chat"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"message":"Bonjour","conversation_id":null}
+                        """, false))
+                .andRespond(withSuccess("""
+                        {"reply":"Salut","model":"gemini-helium","conversation_id":"%s"}
+                        """.formatted(conversationId), MediaType.APPLICATION_JSON));
+
+        ChatResponse response = client.chat("Bonjour", null);
+
+        assertThat(response.reply()).isEqualTo("Salut");
         server.verify();
     }
 

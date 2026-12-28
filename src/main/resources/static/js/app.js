@@ -6,6 +6,7 @@
 
 const SC = (() => {
   const TOKEN_KEY = 'smartcampus.token';
+  let session = null;
 
   // ---------------------------------------------------------------- jeton de session
   function token() {
@@ -35,6 +36,8 @@ const SC = (() => {
     }
     if (res.status === 401 && !path.startsWith('/api/login')) {
       setToken(null);
+      session = null;
+      document.dispatchEvent(new CustomEvent('sc:logout'));
       location.replace('index.html?expire=1');
       throw new ApiError(401, 'Session expirée.');
     }
@@ -232,6 +235,8 @@ const SC = (() => {
           el('a', { href: 'salles.html' }, 'Retour aux salles'))));
       return null;
     }
+    session = { user, pageHref };
+    document.dispatchEvent(new CustomEvent('sc:auth', { detail: session }));
     return user;
   }
 
@@ -268,6 +273,8 @@ const SC = (() => {
   async function deconnexion() {
     try { await api('/api/logout', { method: 'POST' }); } catch { /* le jeton est retiré quoi qu'il arrive */ }
     notifications.arreter();
+    session = null;
+    document.dispatchEvent(new CustomEvent('sc:logout'));
     setToken(null);
     location.replace('index.html');
   }
@@ -380,5 +387,5 @@ const SC = (() => {
     };
   })();
 
-  return { api, ApiError, token, setToken, el, $, svgIcon, etat, toast, dialogue, init, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, CATEGORIES_EQUIPEMENT, TYPES_RESA, ROLES, MOIS_COURT };
+  return { api, ApiError, token, setToken, el, $, svgIcon, etat, toast, dialogue, init, sessionCourante: () => session, pill, date, heure, jour, creneau, isoJour, isoLocal, STATUTS, TYPES_SALLE, CATEGORIES_EQUIPEMENT, TYPES_RESA, ROLES, MOIS_COURT };
 })();

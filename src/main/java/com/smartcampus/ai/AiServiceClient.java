@@ -1,6 +1,8 @@
 package com.smartcampus.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.smartcampus.ai.AiContextDtos.ChatContext;
 import com.smartcampus.ai.AiDtos.ChatResponse;
 import com.smartcampus.ai.AiDtos.ConversationResponse;
 import com.smartcampus.common.ApiException;
@@ -34,9 +36,20 @@ public class AiServiceClient {
     }
 
     public ChatResponse chat(String message, UUID conversationId) {
+        return chat(message, conversationId, null, null);
+    }
+
+    public ChatResponse chat(String message, UUID conversationId,
+                             ChatContext context, String directReply) {
+        if (context != null && directReply != null) {
+            throw new IllegalArgumentException(
+                    "context and directReply are mutually exclusive.");
+        }
         AiChatRequest request = new AiChatRequest(
                 message,
-                conversationId == null ? null : conversationId.toString());
+                conversationId == null ? null : conversationId.toString(),
+                context,
+                directReply);
         ChatResponse response = call("chat", () -> restClient.post()
                 .uri("/api/v1/chat")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -158,6 +171,9 @@ public class AiServiceClient {
 
     private record AiChatRequest(
             String message,
-            @JsonProperty("conversation_id") String conversationId) {
+            @JsonProperty("conversation_id") String conversationId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) ChatContext context,
+            @JsonProperty("direct_reply")
+            @JsonInclude(JsonInclude.Include.NON_NULL) String directReply) {
     }
 }
