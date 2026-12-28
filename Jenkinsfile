@@ -14,7 +14,7 @@ pipeline {
         }
 
         stage('3. Image Docker') {
-            steps { bat 'docker build -t smartcampus:%BUILD_NUMBER% .' }
+            steps { bat 'docker build -f Dockerfile.jenkins -t smartcampus:%BUILD_NUMBER% .' }
         }
 
         stage('4. Terraform') {
