@@ -22,6 +22,41 @@ services:
       timeout: 5s
       retries: 5
 
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+
+    image: smartcampus-ai:latest
+    restart: unless-stopped
+
+    environment:
+      TZ: Africa/Casablanca
+      AI_SERVICE_ENVIRONMENT: production
+      AI_SERVICE_HOST: 0.0.0.0
+      AI_SERVICE_PORT: 8000
+      # Fourni par l'environnement ou un fichier .env à la racine (jamais dans l'image).
+      AI_SERVICE_GEMINI_API_KEY: ${AI_SERVICE_GEMINI_API_KEY:-}
+      AI_SERVICE_GEMINI_API_BASE_URL: ${AI_SERVICE_GEMINI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      AI_SERVICE_LLM_MODEL: ${AI_SERVICE_LLM_MODEL:-gemini-helium}
+      AI_SERVICE_LLM_TIMEOUT_SECONDS: ${AI_SERVICE_LLM_TIMEOUT_SECONDS:-60}
+      AI_SERVICE_LLM_MAX_OUTPUT_TOKENS: ${AI_SERVICE_LLM_MAX_OUTPUT_TOKENS:-2048}
+      AI_SERVICE_LLM_THINKING_LEVEL: ${AI_SERVICE_LLM_THINKING_LEVEL:-minimal}
+      AI_SERVICE_CONVERSATION_HISTORY_LIMIT: ${AI_SERVICE_CONVERSATION_HISTORY_LIMIT:-20}
+      AI_SERVICE_CONVERSATION_MAX_MESSAGES: ${AI_SERVICE_CONVERSATION_MAX_MESSAGES:-100}
+      AI_SERVICE_CONVERSATION_MAX_CONVERSATIONS: ${AI_SERVICE_CONVERSATION_MAX_CONVERSATIONS:-500}
+
+    # Réseau interne uniquement : aucun port publié sur l'hôte.
+    expose:
+      - "8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
   # Boîte de test : reçoit tous les e-mails de l'application, rien ne sort du PC
   # Lire les messages : http://localhost:8025
   mailpit:
@@ -42,6 +77,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      ai-service:
+        condition: service_healthy
 
     environment:
       SC_DB_URL: jdbc:postgresql://postgres:5432/smartcampus
@@ -49,6 +86,9 @@ services:
       SC_DB_PASSWORD: smartcampus_dev
       SC_ADMIN_EMAIL: ${SC_ADMIN_EMAIL:-admin@smartcampus.ma}
       SC_ADMIN_PASSWORD: ${SC_ADMIN_PASSWORD:-}
+      SC_AI_SERVICE_URL: http://ai-service:8000
+      SC_AI_CONNECT_TIMEOUT_MS: ${SC_AI_CONNECT_TIMEOUT_MS:-3000}
+      SC_AI_READ_TIMEOUT_MS: ${SC_AI_READ_TIMEOUT_MS:-70000}
       # E-mails : Mailpit par défaut, ou un vrai SMTP via le fichier .env (voir README)
       SC_SMTP_HOST: ${SC_SMTP_HOST:-mailpit}
       SC_SMTP_PORT: ${SC_SMTP_PORT:-1025}

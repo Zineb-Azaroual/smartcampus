@@ -56,7 +56,7 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
 - **Notifications Intelligentes** :
   - Alertes automatisées par e-mail / in-app (confirmations, rappels de cours, modifications de salle ou annulations d'urgence).
 - **Chatbot Intelligent d'Assistance Campus** :
-  - Agent conversationnel pour assister les étudiants et enseignants (recherche rapide d'une salle libre, consultation des horaires, FAQ campus).
+  - Backend FastAPI/Gemini, passerelle Spring Boot authentifiée, interface web flottante et accès en temps réel aux données SmartCampus (cours, salles, équipements, réservations, emploi du temps) implémentés (voir section Chatbot IA). L'enrichissement avec une base vectorielle/RAG reste à faire.
 - **Tableau de Bord Décisionnel & Statistiques** :
   - Métriques d'occupation des espaces, taux d'utilisation par département et indicateurs d'aide à la décision.
 
@@ -69,6 +69,7 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
 | **Langage** | **Java 21** (LTS) |
 | **Framework Backend** | **Spring Boot 3.5.7** (`spring-boot-starter-web`, `spring-boot-starter-data-jpa`) |
 | **Base de Données** | **PostgreSQL 17** (Conteneurisé via Docker) |
+| **Service IA** | **FastAPI (Python)** + **Gemini API** |
 | **ORM & Persistance** | **Spring Data JPA / Hibernate** |
 | **Conteneurisation** | **Docker & Docker Compose** |
 | **Tests** | **JUnit 5, MockMvc, Spring Boot Test** |
@@ -81,8 +82,9 @@ Afin de garantir une traçabilité rigoureuse entre la conception UML et le code
 
 ```text
 smartcampus/
+├── ai-service/                 # Microservice IA FastAPI (chatbot Gemini, historique en mémoire)
 ├── Dockerfile                  # Image de l'application (build Maven + JRE 21)
-├── docker-compose.yml          # PostgreSQL 17 + application
+├── docker-compose.yml          # PostgreSQL 17 + Mailpit + service IA interne + application
 ├── Jenkinsfile                 # Pipeline CI/CD (Checkout, Build, Test, Archive)
 ├── pom.xml                     # Dépendances Maven (Spring Boot, JPA, Postgres)
 ├── README.md                   # Documentation du projet
@@ -214,6 +216,30 @@ changement de salle, rappel 30 min avant (`smartcampus.reminder.minutes-before`)
 
 ---
 
+## 🤖 Chatbot IA (service FastAPI + passerelle Spring)
+
+Le chatbot repose sur deux composants :
+
+- **`ai-service/`** : microservice FastAPI qui appelle Gemini et conserve l'historique des conversations en mémoire.
+  - `GET /health`
+  - `POST /api/v1/chat`
+  - `POST /api/v1/conversations`, `GET /api/v1/conversations/{id}`, `DELETE /api/v1/conversations/{id}`
+- **Passerelle Spring Boot** : seule entrée accessible au frontend, protégée par le jeton Bearer existant (`/api/**`).
+  - `POST /api/chat` : envoie `{"message": "...", "conversation_id": "<UUID optionnel>"}` au service IA.
+  - `POST /api/conversations`, `GET /api/conversations/{id}`, `DELETE /api/conversations/{id}` : gestion de l'historique.
+  - La propriété d'une conversation est contrôlée côté Spring Boot : un utilisateur ne peut pas lire, continuer ou supprimer la conversation d'un autre utilisateur.
+
+Configuration et démarrage :
+
+- En local, suivre `ai-service/README.md` (environnement virtuel Python, `.env` local avec `AI_SERVICE_GEMINI_API_KEY`, port `8000`).
+- Avec Docker Compose, renseigner `AI_SERVICE_GEMINI_API_KEY` dans l'environnement ou dans un fichier `.env` à la racine (jamais commité). Le service `ai-service` reste interne au réseau Compose (`expose: 8000`, aucun port publié sur l'hôte) et seul Spring Boot (`8081`) expose les routes `/api/chat` et `/api/conversations`.
+- Délais recommandés : timeout fournisseur `AI_SERVICE_LLM_TIMEOUT_SECONDS=60`, timeout de lecture Spring `SC_AI_READ_TIMEOUT_MS=70000`, timeout de connexion `SC_AI_CONNECT_TIMEOUT_MS=3000`. Le timeout de lecture Spring doit rester supérieur au timeout du fournisseur.
+- Les tests du service IA utilisent des faux clients et ne font aucun appel réseau réel : `.venv/bin/pytest` depuis `ai-service/`. Côté Spring, les tests du gateway mockent le client IA.
+
+Limites actuelles : l'historique et la propriété des conversations sont conservés en mémoire (perdus au redémarrage) ; l'accès aux données du campus est déterministe et limité aux intentions prises en charge, sans base vectorielle/RAG.
+
+---
+
 ## 📦 Installation & Démarrage
 
 ### 1. Prérequis
@@ -226,14 +252,15 @@ Assurez-vous d'avoir installé sur votre machine :
 
 ### 2. Démarrage avec Docker Compose
 
-**Tout lancer (PostgreSQL + application + Mailpit)** à la racine du projet :
+**Tout lancer (PostgreSQL + Mailpit + service IA + application)** à la racine du projet, après avoir fourni `AI_SERVICE_GEMINI_API_KEY` (environnement ou `.env` racine non commité) :
 
 ```bash
 docker compose up -d --build
 ```
 
 Puis ouvrir `http://localhost:8081`. L'image de l'application est construite par le `Dockerfile` (Maven puis JRE 21, utilisateur non root,
-fuseau `Africa/Casablanca`, sonde de santé sur `/api/health`). Les données restent dans le volume `postgres_data` entre deux démarrages.
+fuseau `Africa/Casablanca`, sonde de santé sur `/api/health`). Le service IA reste sur le réseau interne Compose et n'est pas publié sur l'hôte.
+Les données restent dans le volume `postgres_data` entre deux démarrages.
 
 **Seulement la base**, pour lancer l'application depuis l'IDE ou Maven (étape 3) :
 
@@ -248,6 +275,7 @@ docker compose ps
 
 # Consulter les logs en continu
 docker compose logs -f postgres
+docker compose logs -f ai-service
 docker compose logs -f app
 
 # Se connecter directement à la base via psql dans le conteneur
@@ -288,11 +316,14 @@ L'application démarre et écoute sur `http://localhost:8081`.
 Le projet intègre des tests unitaires et des tests d'intégration avec base de données :
 
 ```bash
-# Exécuter l'ensemble des tests automatisés
+# Exécuter l'ensemble des tests automatisés Spring Boot
 mvn test
+
+# Exécuter les tests du service IA (depuis ai-service/, aucun appel Gemini réel)
+cd ai-service && .venv/bin/pytest
 ```
 
-Les rapports de tests sont consultables dans le répertoire `target/surefire-reports/`.
+Les rapports de tests Spring sont consultables dans le répertoire `target/surefire-reports/`.
 
 ---
 

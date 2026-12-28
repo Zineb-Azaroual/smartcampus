@@ -8,7 +8,11 @@ RUN mvn -B -q clean package -DskipTests
 
 # Étape 2 : image d'exécution, JRE seul, utilisateur non root
 FROM eclipse-temurin:21-jre
-RUN groupadd --system app && useradd --system --gid app --no-create-home app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app \
+    && useradd --system --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build /src/target/smartcampus-*.jar app.jar
 USER app
