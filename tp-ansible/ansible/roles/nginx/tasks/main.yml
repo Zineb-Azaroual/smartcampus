@@ -1,0 +1,55 @@
+---
+- name: Installer Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Demarrer Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+
+- name: Creer le dossier du site
+  ansible.builtin.file:
+    path: "/var/www/{{ app_name }}"
+    state: directory
+    mode: "0755"
+
+- name: Deployer la page d'accueil
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "/var/www/{{ app_name }}/index.html"
+    mode: "0644"
+
+- name: Desactiver le site par defaut
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Recharger Nginx
+
+- name: Deployer la configuration du site
+  ansible.builtin.template:
+    src: smartcampus.conf.j2
+    dest: /etc/nginx/sites-enabled/smartcampus.conf
+    mode: "0644"
+  notify: Recharger Nginx
+
+  
+- name: Creer le dossier de configuration de l'application
+  ansible.builtin.file:
+    path: /etc/smartcampus
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Deployer le fichier de secrets de l'application
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: /etc/smartcampus/app.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
