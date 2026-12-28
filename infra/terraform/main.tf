@@ -11,7 +11,7 @@ module "front" {
   source    = "./modules/web"
   name      = "${local.prefix}-front"
   image_id  = docker_image.nginx.image_id
-  host_port = 8081
+  host_port = 8085
 }
 
 module "demo" {

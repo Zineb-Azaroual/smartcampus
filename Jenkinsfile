@@ -1,61 +1,71 @@
-// Lance Maven avec sh sur un agent Linux et bat sur un agent Windows
-def runMaven(String args) {
-    if (isUnix()) {
-        sh "mvn ${args}"
-    } else {
-        bat "mvn ${args}"
-    }
-}
-
+// Jenkins installé sur Windows, Docker Desktop et Minikube (lancer 'minikube start' avant)
 pipeline {
     agent any
-
-    options {
-        // Le checkout est fait explicitement dans le stage Checkout
-        skipDefaultCheckout()
-    }
-
-    triggers {
-        // Vérifie le dépôt GitHub toutes les 2 minutes environ et lance le pipeline s'il y a un nouveau commit.
-        // Marche même quand Jenkins tourne en local et que GitHub ne peut pas le joindre par webhook.
-        pollSCM('H/2 * * * *')
-    }
-
-    tools {
-        maven 'maven'
-    }
+    options { skipDefaultCheckout(); disableConcurrentBuilds() }
+    triggers { pollSCM('H/2 * * * *') }
+    tools { maven 'maven' }
 
     stages {
-        stage('Checkout') {
+        stage('1. Checkout') { steps { checkout scm } }
+
+        stage('2. Build et tests') {
+            steps { bat 'mvn -B clean package' }
+            post { always { junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true } }
+        }
+
+        stage('3. Image Docker') {
+            steps { bat 'docker build -t smartcampus:%BUILD_NUMBER% .' }
+        }
+
+        stage('4. Terraform') {
             steps {
-                script {
-                    def scmVars = checkout scm
-                    echo "Commit testé : ${scmVars.GIT_COMMIT} (branche ${scmVars.GIT_BRANCH})"
+                dir('infra/terraform') {
+                    bat 'terraform init -input=false'
+                    bat 'terraform apply -auto-approve -input=false'
+                }
+                dir('tp-ansible/terraform') {
+                    bat 'terraform init -input=false'
+                    bat 'terraform apply -auto-approve -input=false'
                 }
             }
         }
 
-        stage('Build') {
+        stage('5. Ansible') {
             steps {
-                runMaven '-B clean package -DskipTests'
+                withCredentials([file(credentialsId: 'ansible-ssh-key', variable: 'SSH_KEY'),
+                                 file(credentialsId: 'ansible-vault-pass', variable: 'VAULT_PASS')]) {
+                    bat 'docker build -t smartcampus-ansible ci'
+                    bat 'docker run --rm -v "%WORKSPACE%:/src:ro" -v "%SSH_KEY%:/secrets/key:ro" -v "%VAULT_PASS%:/secrets/vault:ro" smartcampus-ansible sh -c "tr -d \'\\r\' < /src/ci/ansible.sh | sh"'
+                }
             }
         }
 
-        stage('Test') {
+        stage('6. Kubernetes') {
             steps {
-                runMaven '-B test'
+                withEnv(['MINIKUBE_HOME=C:\\Users\\Dell Latitude 5410']) {
+                    withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                        bat 'minikube image load smartcampus:%BUILD_NUMBER%'
+                        powershell '''
+                            (Get-Content k8s/smartcampus.yaml) -replace 'IMAGE_TAG', $env:BUILD_NUMBER | kubectl apply -f -
+                            if ($LASTEXITCODE -ne 0) { exit 1 }
+                            kubectl rollout status deployment/smartcampus --timeout=300s
+                            if ($LASTEXITCODE -ne 0) { exit 1 }
+                        '''
+                    }
+                }
             }
-            post {
-                always {
-                    junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true
+        }
+
+        stage('7. Verification') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    bat 'kubectl exec deployment/smartcampus -- curl -fsS http://localhost:8081/api/health'
                 }
             }
         }
     }
 
     post {
-        success {
-            archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
-        }
+        success { archiveArtifacts artifacts: 'target/*.jar', fingerprint: true }
     }
 }
